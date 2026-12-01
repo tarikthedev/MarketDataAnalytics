@@ -1,4 +1,4 @@
-# 📈 MarketData Analytics – Yapay Zeka Destekli Finansal Analiz & Makro Terminali
+# MarketData Analytics – Yapay Zeka Destekli Finansal Analiz & Makro Terminali
 
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![C#](https://img.shields.io/badge/C%23-13.0-239120?logo=c-sharp&logoColor=white)](https://learn.microsoft.com/tr-tr/dotnet/csharp/)
@@ -10,7 +10,7 @@
 
 ---
 
-## 📑 İçindekiler
+## İçindekiler
 - [Proje Hakkında](#-proje-hakkında)
 - [Öne Çıkan Özellikler](#-öne-çıkan-özellikler)
 - [Mimari Yapı (N-Tier)](#-mimari-yapı-n-tier)
@@ -22,36 +22,36 @@
 
 ---
 
-## 🚀 Proje Hakkında
+## Proje Hakkında
 
 **MarketData Analytics**, finansal piyasalardaki teknik ve temel verileri tek bir merkezde toplayıp kurumsal düzeyde analiz eden bir platformdur. 
 
-Kurumsal yazılım stajı sırasında temelleri atılan **3/4 Katmanlı Mimari (N-Tier)** prensipleri üzerine inşa edilmiştir. Platform; CFTC kurumsal pozisyonlanma raporlarını (COT), Forex Factory yüksek etkili ekonomik haber beslemelerini ve Deriv üzerinden gerçek zamanlı mum verilerini toplayarak algoritmik analizlerden geçirir ve Google Gemini yapay zekası ile kapsamlı makroekonomik piyasa raporları üretir.
+**N Katmanlı Mimari (N-Tier)** prensipleri üzerine inşa edilmiştir. Platform; CFTC kurumsal pozisyonlanma raporlarını (COT), Forex Factory yüksek etkili ekonomik haber beslemelerini ve Deriv üzerinden gerçek zamanlı mum verilerini toplayarak algoritmik analizlerden geçirir ve Google Gemini yapay zekası ile kapsamlı makroekonomik piyasa raporları üretir.
 
 ---
 
-## ✨ Öne Çıkan Özellikler
+## Öne Çıkan Özellikler
 
-- 🏛️ **Çok Katmanlı Mimari (N-Tier):** `Core`, `Business`, `DataAccess` ve `Presentation` katmanlarıyla gevşek bağlı (loosely-coupled), SOLID prensiplerine ve Dependency Injection (DI) yapısına uygun sürdürülebilir mimari.
-- ⚡ **Gerçek Zamanlı Piyasa Akışı (WebSockets):** `System.Net.WebSockets.ClientWebSocket` altyapısıyla Deriv API'ye bağlanarak düşük gecikmeli canlı mum verisi ve geçmiş veri akışı.
-- 📊 **Kurumsal Pozisyonlanma Analizi (CFTC COT):**
+- **Çok Katmanlı Mimari (N-Tier):** `Core`, `Business`, `DataAccess` ve `Presentation` katmanlarıyla gevşek bağlı (loosely-coupled), SOLID prensiplerine ve Dependency Injection (DI) yapısına uygun sürdürülebilir mimari.
+- **Gerçek Zamanlı Piyasa Akışı (WebSockets):** `System.Net.WebSockets.ClientWebSocket` altyapısıyla Deriv API'ye bağlanarak düşük gecikmeli canlı mum verisi ve geçmiş veri akışı.
+- **Kurumsal Pozisyonlanma Analizi (CFTC COT):**
   - ABD Emtia Vadeli İşlemler Komisyonu (CFTC) büyük spekülatör ve fon net pozisyonlanma verilerinin takibi.
   - 6 aylık ve 1 yıllık normalize edilmiş COT endeks skorları ve kurumsal yön (bias) hesaplaması.
   - Geçmişe dönük COT sinyal simülasyonu ve **Backtesting** motoru.
-- 🎯 **Çoklu Zaman Dilimli Volatilite Sıkışma Tarayıcısı (Squeeze Scanner):**
+- **Çoklu Zaman Dilimli Volatilite Sıkışma Tarayıcısı (Squeeze Scanner):**
   - Bollinger Bantları ve Keltner Kanalları arasındaki sıkışmayı (Compression) 1 dakikadan 1 güne kadar farklı zaman dilimlerinde (Multi-timeframe) tarayan algoritma.
   - Olası patlama/kırılım noktalarını ve bar bazlı sıkışma sürelerini tespit edebilme.
-- 📅 **Haftalık Ekonomik Takvim Entegrasyonu:**
+- **Haftalık Ekonomik Takvim Entegrasyonu:**
   - Forex Factory XML beslemesi üzerinden haftalık yüksek etkili ekonomik takvim verilerinin otomatik olarak çekilmesi ve filtrelenmesi.
-- 🤖 **Yapay Zeka Destekli Makro Analist (Google Gemini Entegrasyonu):**
+- **Yapay Zeka Destekli Makro Analist (Google Gemini Entegrasyonu):**
   - Teknik sıkışma (Squeeze) verilerini, COT kurumsal sentiment'ini ve ekonomik takvim katalizörlerini birleştirerek kurumsal dilde otomatik makro analiz raporu üreten yapay zeka ajanı.
   - Yatırım tavsiyesi içermeyen, risk uyarı kurallarına sadık kalan özel prompt mühendisliği.
-- ⚡ **Yüksek Başarımlı Bellek İçi Önbellekleme (IMemoryCache):**
+- **Yüksek Başarımlı Bellek İçi Önbellekleme (IMemoryCache):**
   - Harici veri kaynaklarına yapılan istekleri ve sunucu maliyetlerini düşüren, yanıt sürelerini milisaniyelere indiren önbellek katmanı.
 
 ---
 
-## 🏗️ Mimari Yapı (N-Tier)
+## Mimari Yapı (N-Tier)
 
 Proje, kurumsal yazılım standartlarına uygun şekilde 4 ana katmana ayrılmıştır:
 
@@ -81,7 +81,7 @@ MarketDataAnalytics/
 
 ---
 
-## 🛠️ Teknoloji Yığını
+## Teknoloji Yığını
 
 | Katman / Alan | Teknoloji | Açıklama |
 |---|---|---|
@@ -96,7 +96,7 @@ MarketDataAnalytics/
 
 ---
 
-## 🏁 Kurulum ve Çalıştırma
+## Kurulum ve Çalıştırma
 
 ### Gereksinimler
 - [.NET 10 SDK](https://dotnet.microsoft.com/download) (veya .NET 8 / 9)
@@ -140,7 +140,7 @@ MarketDataAnalytics/
 
 ---
 
-## 📡 API Uç Noktaları (Endpoints)
+## API Uç Noktaları (Endpoints)
 
 | Metot | Uç Nokta | Açıklama |
 |---|---|---|
@@ -155,7 +155,7 @@ MarketDataAnalytics/
 
 ---
 
-## 🔒 Güvenlik & Kurumsal Pratikler
+## Güvenlik & Kurumsal Pratikler
 
 * **Gizlilik:** Özel API anahtarları kaynak koduna asla gömülmez; `IConfiguration` ve `.gitignore` ile korunan yerel dosyalardan okunur.
 * **Hata Toleransı:** Harici API çağrıları (Forex Factory, CFTC, Deriv, Gemini) try-catch ve fallback mekanizmalarıyla korunarak servis sürekliliği sağlanmıştır.
@@ -163,7 +163,7 @@ MarketDataAnalytics/
 
 ---
 
-## 👨‍💻 Geliştirici
+## Geliştirici
 
 **Tarık Kocaçiftçi**  
 * Kocaeli Üniversitesi – Yazılım Mühendisliği  
