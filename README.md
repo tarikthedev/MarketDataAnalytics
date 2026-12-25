@@ -1,8 +1,11 @@
 # MarketData Analytics
 
+[![Canlı Demo](https://img.shields.io/badge/Canl%C4%B1%20Demo-marketdata--analytics.onrender.com-26a69a?style=flat&logo=render&logoColor=white)](https://marketdata-analytics.onrender.com)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![C# 13](https://img.shields.io/badge/C%23-13.0-239120?logo=csharp&logoColor=white)](https://learn.microsoft.com/tr-tr/dotnet/csharp/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](Dockerfile)
+
+**Canlı Uygulama:** [https://marketdata-analytics.onrender.com](https://marketdata-analytics.onrender.com) · **Swagger API:** [https://marketdata-analytics.onrender.com/swagger](https://marketdata-analytics.onrender.com/swagger)
 
 Döviz (FX), kıymetli madenler, kripto ve ABD endeksleri için canlı mum verisi, CFTC kurumsal pozisyonlanma (COT), mevsimsellik, volatilite sıkışması ve ekonomik takvim verilerini tek arayüzde toplayan, ASP.NET Core tabanlı finansal analiz platformu.
 
