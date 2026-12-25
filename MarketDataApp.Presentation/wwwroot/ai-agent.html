@@ -1,10 +1,12 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Makro & Confluence Ajanı</title>
-    <link rel="stylesheet" href="/css/navbar.css">
+    <title>AI &amp; Kantitatif Makro Sentez Motoru</title>
+    <link rel="stylesheet" href="/css/navbar.css?v=4">
+    <link rel="stylesheet" href="/css/info-hint.css?v=3">
+    <script src="/js/info-hint.js?v=3" defer></script>
     <style>
         * {
             box-sizing: border-box;
@@ -17,7 +19,7 @@
             overflow: hidden;
             background-color: #131722;
             color: #d1d4dc;
-            font-family: -apple-system, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             display: flex;
             flex-direction: column;
         }
@@ -28,17 +30,17 @@
             align-items: center;
             width: 100%;
             padding: 0 20px;
-            margin: 0 auto 15px auto;
+            margin: 0 auto 14px auto;
             flex-wrap: wrap;
             gap: 10px;
         }
 
         .layout-grid {
             display: grid;
-            grid-template-columns: 360px 1fr;
-            gap: 20px;
+            grid-template-columns: 310px 1fr;
+            gap: 18px;
             width: 100%;
-            padding: 0 20px 20px 20px;
+            padding: 0 20px 16px 20px;
             flex: 1;
             min-height: 0;
         }
@@ -47,7 +49,7 @@
         .pairs-panel {
             background: #1e222d;
             border: 1px solid #363c4e;
-            border-radius: 8px;
+            border-radius: 10px;
             padding: 15px;
             display: flex;
             flex-direction: column;
@@ -56,8 +58,9 @@
         }
 
             .pairs-panel h3 {
-                margin: 0 0 10px 0;
-                font-size: 16px;
+                margin: 0 0 6px 0;
+                font-size: 15px;
+                color: #ffffff;
                 border-bottom: 1px solid #2a2e39;
                 padding-bottom: 8px;
             }
@@ -66,21 +69,21 @@
             background: #131722;
             border: 1px solid #2a2e39;
             color: #d1d4dc;
-            padding: 12px 15px;
-            border-radius: 6px;
+            padding: 11px 14px;
+            border-radius: 7px;
             cursor: pointer;
             text-align: left;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            transition: 0.2s;
-            font-size: 14px;
+            transition: 0.18s;
+            font-size: 13.5px;
             font-weight: 600;
         }
 
             .pair-btn:hover {
                 border-color: #2962ff;
-                background: rgba(41, 98, 255, 0.05);
+                background: rgba(41, 98, 255, 0.08);
             }
 
             .pair-btn.active {
@@ -89,12 +92,12 @@
                 color: #fff;
             }
 
-        /* SAĞ PANEL: AI RAPOR ALANI */
+        /* SAĞ PANEL: MAKRO DOSYA EKRANI */
         .report-panel {
             background: #1e222d;
             border: 1px solid #363c4e;
-            border-radius: 8px;
-            padding: 25px;
+            border-radius: 10px;
+            padding: 20px 24px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
@@ -106,16 +109,18 @@
             justify-content: space-between;
             align-items: center;
             border-bottom: 1px solid #2a2e39;
-            padding-bottom: 15px;
-            margin-bottom: 20px;
+            padding-bottom: 14px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+            gap: 10px;
         }
 
         .ai-title {
             font-size: 20px;
-            font-weight: bold;
+            font-weight: 700;
             color: #fff;
             display: flex;
-            align-items: center;
+            align-items: baseline;
             gap: 10px;
         }
 
@@ -123,9 +128,9 @@
             background: #2962ff;
             border: none;
             color: #fff;
-            padding: 10px 20px;
-            border-radius: 6px;
-            font-size: 14px;
+            padding: 9px 18px;
+            border-radius: 7px;
+            font-size: 13.5px;
             font-weight: 600;
             cursor: pointer;
             transition: 0.2s;
@@ -140,23 +145,243 @@
                 cursor: not-allowed;
             }
 
-        .report-content {
-            line-height: 1.6;
-            font-size: 15px;
+        /* ÜST YÖNETİCİ ÖZETİ (SCORECARD) */
+        .score-banner {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 18px;
+            background: #141824;
+            border: 1px solid #2d3345;
+            border-radius: 10px;
+            padding: 16px 18px;
+            margin-bottom: 16px;
+            align-items: center;
+        }
+
+        .score-circle-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-right: 1px solid #2a2e39;
+            padding-right: 16px;
+            text-align: center;
+        }
+
+        .score-big {
+            font-size: 34px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            line-height: 1.1;
+        }
+
+            .score-big.bullish { color: #26a69a; }
+            .score-big.bearish { color: #ef5350; }
+            .score-big.neutral { color: #9bb8ff; }
+
+        .score-sub {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: #787b86;
+            margin-top: 4px;
+        }
+
+        .bipolar-bar {
+            width: 100%;
+            height: 7px;
+            background: #262b38;
+            border-radius: 999px;
+            position: relative;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .bipolar-center {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .bipolar-fill {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            border-radius: 999px;
+        }
+
+        .score-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .regime-title {
+            font-size: 17px;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .vol-alert-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            color: #e2e8f0;
+            background: rgba(255, 152, 0, 0.10);
+            border: 1px solid rgba(255, 152, 0, 0.28);
+            padding: 6px 11px;
+            border-radius: 7px;
+            width: fit-content;
+        }
+
+        .engine-pill {
+            font-size: 11px;
+            color: #82b1ff;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* 5 SÜTUNLU KART IZGARASI */
+        .pillars-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .pillar-card {
+            background: #141824;
+            border: 1px solid #2a2f40;
+            border-radius: 8px;
+            padding: 13px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .pillar-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pillar-title {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #9aa0a6;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .pillar-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+            .pillar-badge.bullish { background: rgba(38, 166, 154, 0.16); color: #26a69a; border: 1px solid rgba(38, 166, 154, 0.35); }
+            .pillar-badge.bearish { background: rgba(239, 83, 80, 0.16); color: #ef5350; border: 1px solid rgba(239, 83, 80, 0.35); }
+            .pillar-badge.warning { background: rgba(255, 152, 0, 0.16); color: #ff9800; border: 1px solid rgba(255, 152, 0, 0.35); }
+            .pillar-badge.neutral { background: rgba(148, 163, 184, 0.12); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.25); }
+
+        .pillar-headline {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        .pillar-detail {
+            font-size: 12px;
+            color: #9aa0a6;
+            line-height: 1.5;
+        }
+
+        .pillar-bar-bg {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.07);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .pillar-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+        }
+
+        /* ORKESTRA ŞEFİ ÖZET KARTI */
+        .narrative-box {
+            background: rgba(41, 98, 255, 0.06);
+            border: 1px solid rgba(41, 98, 255, 0.28);
+            border-radius: 9px;
+            padding: 16px 18px;
+            line-height: 1.65;
+            font-size: 14px;
             color: #d1d4dc;
         }
 
-            .report-content h3 {
-                color: #2962ff;
-                margin-top: 0;
+            .narrative-box h4 {
+                margin: 0 0 10px 0;
+                font-size: 15px;
+                color: #82b1ff;
+                display: flex;
+                align-items: center;
+                gap: 8px;
             }
 
-            .report-content p {
-                margin-bottom: 12px;
+            .narrative-box p {
+                margin: 0 0 10px 0;
             }
 
-            .report-content b {
-                color: #fff;
+            .narrative-box b {
+                color: #ffffff;
+            }
+
+        .disclaimer-note {
+            margin: 12px 0 0 0 !important;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: 12px;
+            color: #9aa0a6;
+        }
+
+        .catalysts-strip {
+            margin-top: 14px;
+            background: #141824;
+            border: 1px solid #2a2f40;
+            border-radius: 8px;
+            padding: 12px 15px;
+        }
+
+            .catalysts-strip h5 {
+                margin: 0 0 8px 0;
+                font-size: 12.5px;
+                color: #9aa0a6;
+                text-transform: uppercase;
+                letter-spacing: 0.4px;
+            }
+
+        .catalyst-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            font-size: 12.5px;
+        }
+
+            .catalyst-item:last-child {
+                border-bottom: none;
             }
 
         .placeholder-box {
@@ -164,7 +389,7 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            height: 100%;
+            min-height: 300px;
             color: #787b86;
             text-align: center;
             gap: 10px;
@@ -180,13 +405,8 @@
         }
 
         @keyframes spin {
-            0% {
-                transform: rotate(0deg);
-            }
-
-            100% {
-                transform: rotate(360deg);
-            }
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
         }
 
         .pairs-panel::-webkit-scrollbar, .report-panel::-webkit-scrollbar {
@@ -196,6 +416,21 @@
         .pairs-panel::-webkit-scrollbar-thumb, .report-panel::-webkit-scrollbar-thumb {
             background: #363c4e;
             border-radius: 4px;
+        }
+
+        @media (max-width: 900px) {
+            .layout-grid {
+                grid-template-columns: 1fr;
+            }
+            .score-banner {
+                grid-template-columns: 1fr;
+            }
+            .score-circle-wrap {
+                border-right: none;
+                border-bottom: 1px solid #2a2e39;
+                padding-right: 0;
+                padding-bottom: 12px;
+            }
         }
     </style>
 </head>
@@ -216,41 +451,71 @@
 
     <div class="header-bar">
         <div>
-            <h2 style="margin:0; font-size:20px; font-weight:600;">🤖 Kurumsal AI Makro & Kesişim Motoru</h2>
-            <span style="color:#787b86; font-size:13px;">COT Pozisyonları + Sıkışma + Ekonomik Takvim Sentezi</span>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <h2 style="margin:0; font-size:20px; font-weight:600; color:#fff;">🤖 Kurumsal Makro Sentez &amp; Orkestrasyon Motoru</h2>
+                <div class="info-hint" tabindex="0">
+                    <button type="button" class="info-hint-trigger" aria-label="AI Makro Ajanı Nedir?">
+                        <span class="info-hint-icon">?</span>
+                        <span>Nedir?</span>
+                    </button>
+                    <div class="info-hint-popover">
+                        <h4>🤖 5 Sütunlu Makro Sentez Motoru Nedir?</h4>
+                        <p>Seçtiğiniz parite için platformdaki <strong>tüm 5 veri katmanını</strong> tek merkezde toplayıp bileşik makro skor ve okunaklı özet üreten hibrit orkestrasyon motorudur.</p>
+                        <ul>
+                            <li><strong>5 Canlı Katman:</strong> CFTC COT Ayrışması + 20 Yıllık Mevsimsellik + MTF Bollinger Sıkışması + Williams %R + Ekonomik Takvim.</li>
+                            <li><strong>Zero-Token Kesintisiz Mimari:</strong> Deterministik kantitatif sentez motoru harici kota gerektirmeden 7/24 çalışır; Gemini API tanımlıysa 4 saatlik önbellekle ek yorum katar.</li>
+                            <li><strong>Objektif Analiz:</strong> Yalnızca mevcut verilerin uyum ve ayrışmasını özetler; kesinlikle yatırım tavsiyesi vermez.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <span style="color:#787b86; font-size:13px;">COT + Mevsimsellik + Volatilite Sıkışması + Momentum + Ekonomik Takvim Sentezi</span>
         </div>
     </div>
 
     <div class="layout-grid">
-        <!-- SOL LİSTE -->
         <div class="pairs-panel">
             <h3>Piyasa Seçimi</h3>
-            <div id="pairsList" style="display:flex; flex-direction:column; gap:8px;">
-                <!-- JS ile dinamik gelecek -->
-            </div>
+            <div id="pairsList" style="display:flex; flex-direction:column; gap:7px;"></div>
         </div>
 
-        <!-- SAĞ RAPOR EKRANI -->
         <div class="report-panel" id="reportPanel">
             <div class="ai-header">
                 <div class="ai-title">
                     <span id="selectedPairTitle">EURUSD</span>
-                    <span style="font-size:12px; color:#787b86; font-weight:normal;" id="selectedPairDesc">Euro / US Dollar</span>
+                    <span style="font-size:12.5px; color:#787b86; font-weight:normal;" id="selectedPairDesc">Euro / US Dollar</span>
                 </div>
-                <button id="btnGenerate" class="btn-analyze" onclick="runAiAnalysis()">Analiz Et & Raporla ⚡</button>
+                <button id="btnGenerate" class="btn-analyze" onclick="runAiAnalysis()">Analiz Et &amp; Raporla ⚡</button>
             </div>
 
-            <div id="reportContent" class="report-content">
+            <div id="reportContent">
                 <div class="placeholder-box">
-                    <span style="font-size: 32px;">🧠</span>
+                    <span style="font-size: 34px;">🧠</span>
                     <p>
-                        Sol taraftan bir parite seçip <b>"Analiz Et & Raporla"</b> butonuna basınız.<br>
-                        Yapay zeka tüm kurumsal ve haber verilerini birleştirerek trade hipotezi çıkartacaktır.
+                        Sol taraftan bir parite seçip <b>"Analiz Et &amp; Raporla"</b> butonuna basınız.<br>
+                        Orkestrasyon motoru 5 canlı veri kaynağını (COT, Mevsimsellik, Sıkışma, Momentum ve Takvim) tek bir kurumsal dosyada sentezleyecektir.
                     </p>
                 </div>
             </div>
         </div>
     </div>
+
+
+    <footer class="terminal-footer">
+        <div class="footer-disclaimer">
+            <span>⚠️</span>
+            <span><strong>Yasal Uyarı:</strong> Bu platformda sunulan grafik, veri ve analizler yalnızca bilgilendirme amaçlıdır; <strong>yatırım tavsiyesi değildir.</strong></span>
+        </div>
+        <div class="footer-meta">
+            <span>MarketData Analytics</span>
+            <span class="footer-sep">•</span>
+            <span>Geliştiren: <a href="https://github.com/tarikthedev" target="_blank" rel="noopener noreferrer">Tarık Kocaçiftçi</a></span>
+            <span class="footer-sep">•</span>
+            <a href="/swagger" target="_blank" rel="noopener noreferrer">API Docs</a>
+            <span class="footer-sep">•</span>
+            <a href="https://github.com/tarikthedev/MarketDataAnalytics" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+    </footer>
 
     <script>
         const pairs = [
@@ -262,17 +527,20 @@
             { symbol: "USDCAD", name: "US Dollar / Canadian Dollar" },
             { symbol: "USDCHF", name: "US Dollar / Swiss Franc" },
             { symbol: "XAUUSD", name: "Gold / US Dollar" },
+            { symbol: "XAGUSD", name: "Silver / US Dollar" },
             { symbol: "BTCUSD", name: "Bitcoin / US Dollar" }
         ];
 
         let currentSymbol = "EURUSD";
+        let activeRequestId = 0;
+        let currentAbortController = null;
 
         function renderPairs() {
             const list = document.getElementById("pairsList");
             list.innerHTML = pairs.map(p => `
                 <button class="pair-btn ${p.symbol === currentSymbol ? 'active' : ''}" onclick="selectPair('${p.symbol}', '${p.name}')">
                     <span>${p.symbol}</span>
-                    <span style="font-size:11px; opacity:0.6;">${p.name}</span>
+                    <span style="font-size:11px; opacity:0.65;">${p.name}</span>
                 </button>
             `).join('');
         }
@@ -282,12 +550,97 @@
             document.getElementById("selectedPairTitle").innerText = symbol;
             document.getElementById("selectedPairDesc").innerText = name;
             renderPairs();
+            runAiAnalysis();
+        }
 
-            document.getElementById("reportContent").innerHTML = `
-                <div class="placeholder-box">
-                    <span style="font-size: 32px;">⚡</span>
-                    <p><b>${symbol}</b> seçildi. Analizi başlatmak için yukarıdaki butona tıklayın.</p>
+        function getBarColor(tone) {
+            if (tone === 'bullish') return '#26a69a';
+            if (tone === 'bearish') return '#ef5350';
+            if (tone === 'warning') return '#ff9800';
+            return '#5c8aff';
+        }
+
+        function renderExecutiveDossier(data) {
+            const score = Number(data.confluenceScore ?? 0);
+            const scoreSign = score > 0 ? '+' : '';
+            const tone = data.regimeTone || 'neutral';
+            const regimeLabel = data.regimeLabel || 'Makro Sentez';
+            const volAlert = data.volatilityAlert || '';
+            const engineMode = data.engineMode || 'Kantitatif Sentez Motoru';
+            const pillars = data.pillars || [];
+            const catalysts = data.upcomingCatalysts || [];
+
+            // Bipolar bar hesabı (-100 .. +100 -> merkez %50)
+            const halfWidth = Math.min(50, Math.abs(score) / 2);
+            const barLeft = score >= 0 ? 50 : (50 - halfWidth);
+            const barColor = score >= 15 ? '#26a69a' : (score <= -15 ? '#ef5350' : '#5c8aff');
+
+            const pillarsHtml = pillars.map(p => {
+                const pTone = p.tone || 'neutral';
+                const barHtml = (p.scorePercent !== null && p.scorePercent !== undefined)
+                    ? `<div class="pillar-bar-bg"><div class="pillar-bar-fill" style="width:${p.scorePercent}%; background:${getBarColor(pTone)};"></div></div>`
+                    : '';
+                return `
+                    <div class="pillar-card">
+                        <div class="pillar-top">
+                            <span class="pillar-title">${p.title}</span>
+                            <span class="pillar-badge ${pTone}">${p.badge}</span>
+                        </div>
+                        <div class="pillar-headline">${p.headline}</div>
+                        <div class="pillar-detail">${p.detail}</div>
+                        ${barHtml}
+                    </div>
+                `;
+            }).join('');
+
+            let catalystsHtml = '';
+            if (catalysts.length > 0) {
+                const rows = catalysts.slice(0, 5).map(ev => `
+                    <div class="catalyst-item">
+                        <div>
+                            <strong style="color:#fff; margin-right:6px;">${ev.country}</strong>
+                            <span style="color:#d1d4dc;">${ev.title}</span>
+                        </div>
+                        <div style="white-space:nowrap; color:#787b86; font-size:12px;">
+                            ${ev.date} ${ev.time} ${ev.forecast ? `• <span style="color:#26a69a;">Bekl: ${ev.forecast}</span>` : ''}
+                        </div>
+                    </div>
+                `).join('');
+                catalystsHtml = `
+                    <div class="catalysts-strip">
+                        <h5>📅 Yaklaşan Yüksek Etkili Katalizörler (${data.symbol})</h5>
+                        ${rows}
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="score-banner">
+                    <div class="score-circle-wrap">
+                        <div class="score-big ${tone}">${scoreSign}${score}</div>
+                        <div class="score-sub">Bileşik Makro Skor</div>
+                        <div class="bipolar-bar">
+                            <div class="bipolar-center"></div>
+                            <div class="bipolar-fill" style="left:${barLeft}%; width:${halfWidth}%; background:${barColor};"></div>
+                        </div>
+                    </div>
+                    <div class="score-meta">
+                        <div class="regime-title">${regimeLabel}</div>
+                        <div class="vol-alert-pill">${volAlert}</div>
+                        <div class="engine-pill">⚙️ ${engineMode}</div>
+                    </div>
                 </div>
+
+                <div class="pillars-grid">
+                    ${pillarsHtml}
+                </div>
+
+                <div class="narrative-box">
+                    <h4>🎼 Orkestra Şefi Makro Özeti – ${data.symbol}</h4>
+                    ${data.reportHtml || ''}
+                </div>
+
+                ${catalystsHtml}
             `;
         }
 
@@ -295,35 +648,55 @@
             const btn = document.getElementById("btnGenerate");
             const content = document.getElementById("reportContent");
 
+            // Önceki devam eden isteği iptal et (hızlı parite geçişlerinde eski verinin üzerine yazmasını önler)
+            if (currentAbortController) {
+                currentAbortController.abort();
+            }
+            currentAbortController = new AbortController();
+            const requestId = ++activeRequestId;
+            const targetSymbol = currentSymbol;
+
             btn.disabled = true;
             content.innerHTML = `
                 <div class="placeholder-box">
                     <div class="loader"></div>
-                    <p>Sıkışma, COT ve Forex Factory haber verileri sentezleniyor...<br>
-                    <span style="font-size:12px; color:#787b86;">Yapay zeka kurumsal rapor hazırlıyor, lütfen bekleyiniz.</span></p>
+                    <p><b>${targetSymbol}</b> için COT, Mevsimsellik, Sıkışma, Momentum ve Ekonomik Takvim sentezleniyor...<br>
+                    <span style="font-size:12px; color:#787b86;">5 sütunlu kurumsal makro dosya hazırlanıyor, lütfen bekleyiniz.</span></p>
                 </div>
             `;
 
             try {
-                const res = await fetch(`/api/ai/analyze?symbol=${currentSymbol}`);
+                const res = await fetch(`/api/ai/analyze?symbol=${encodeURIComponent(targetSymbol)}`, {
+                    signal: currentAbortController.signal
+                });
                 const data = await res.json();
+
+                // Kullanıcı bu arada başka bir pariteye geçtiyse eski yanıtı tamamen yok say
+                if (requestId !== activeRequestId) return;
 
                 if (!res.ok || data.error) throw new Error(data.error || "Hata oluştu.");
 
-                content.innerHTML = data.reportHtml;
+                if (Array.isArray(data.pillars) && data.pillars.length > 0) {
+                    content.innerHTML = renderExecutiveDossier(data);
+                } else {
+                    content.innerHTML = data.reportHtml || "<p>Veri oluşturulamadı.</p>";
+                }
             } catch (err) {
+                if (err.name === 'AbortError' || requestId !== activeRequestId) return;
                 content.innerHTML = `
-                    <div style="color:#ef5350; padding:20px; background:rgba(239, 83, 80, 0.1); border-radius:6px;">
-                        <b>Analiz Başarısız:</b> ${err.message}<br>
-                        <small>Lütfen API Anahtarınızı ve internet bağlantınızı kontrol ediniz.</small>
+                    <div style="color:#ef5350; padding:20px; background:rgba(239, 83, 80, 0.1); border-radius:8px; border:1px solid rgba(239,83,80,0.3);">
+                        <b>Analiz Başarısız:</b> ${err.message}
                     </div>
                 `;
             } finally {
-                btn.disabled = false;
+                if (requestId === activeRequestId) {
+                    btn.disabled = false;
+                }
             }
         }
 
         renderPairs();
+        runAiAnalysis();
     </script>
 </body>
 </html>

@@ -1,171 +1,155 @@
-# 📈 MarketData Analytics – Yapay Zeka Destekli Finansal Analiz & Makro Terminali
+# MarketData Analytics
 
-[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
-[![C#](https://img.shields.io/badge/C%23-13.0-239120?logo=c-sharp&logoColor=white)](https://learn.microsoft.com/tr-tr/dotnet/csharp/)
-[![Mimari](https://img.shields.io/badge/Mimari-N--Tier%20(Çok%20Katmanlı)-blue)](https://learn.microsoft.com/tr-tr/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures)
-[![Yapay Zeka](https://img.shields.io/badge/Yapay%20Zeka-Google%20Gemini-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
-[![Lisans](https://img.shields.io/badge/Lisans-MIT-green.svg)](LICENSE)
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![C# 13](https://img.shields.io/badge/C%23-13.0-239120?logo=csharp&logoColor=white)](https://learn.microsoft.com/tr-tr/dotnet/csharp/)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](Dockerfile)
 
-> Kurumsal düzeyde finansal veri analizi, canlı piyasa akışı ve yapay zeka tabanlı makroekonomik piyasa özetleri sunan; **ASP.NET Core Web API**, **Çok Katmanlı Mimari (N-Tier)**, **WebSockets** ve **Google Gemini LLM** teknolojileriyle geliştirilmiş kapsamlı bir finansal analiz platformudur.
+Döviz (FX), kıymetli madenler, kripto ve ABD endeksleri için canlı mum verisi, CFTC kurumsal pozisyonlanma (COT), mevsimsellik, volatilite sıkışması ve ekonomik takvim verilerini tek arayüzde toplayan, ASP.NET Core tabanlı finansal analiz platformu.
 
----
-
-## 📑 İçindekiler
-- [Proje Hakkında](#-proje-hakkında)
-- [Öne Çıkan Özellikler](#-öne-çıkan-özellikler)
-- [Mimari Yapı (N-Tier)](#-mimari-yapı-n-tier)
-- [Teknoloji Yığını](#-teknoloji-yığını)
-- [Kurulum ve Çalıştırma](#-kurulum-ve-çalıştırma)
-- [Konfigürasyon ve Güvenlik](#-konfigürasyon-ve-güvenlik)
-- [API Uç Noktaları (Endpoints)](#-api-uç-noktaları-endpoints)
-- [Geliştirici](#-geliştirici)
+> **Yasal Uyarı:** Bu projede sunulan veriler, skorlar ve analiz özetleri yalnızca eğitim ve bilgilendirme amaçlıdır; yatırım tavsiyesi değildir.
 
 ---
 
-## 🚀 Proje Hakkında
+## Özellikler
 
-**MarketData Analytics**, finansal piyasalardaki teknik ve temel verileri tek bir merkezde toplayıp kurumsal düzeyde analiz eden bir platformdur. 
+### 1. Canlı Piyasa Grafiği (`/index.html`)
+- **Çok Katmanlı Veri Sağlayıcı Mimarisi:**
+  - `BTCUSD` için anahtarsız, gerçek zamanlı **Binance Public REST API** (gerçek OHLC + hacim).
+  - Erişilebilir ortamlarda **Deriv WebSocket** (`ClientWebSocket`) birincil akışı ve erişim kısıtı durumlarında 5 dakikalık devre kesici.
+  - Yedek akışta majör FX pariteleri için **CME FX Vadeli kontratları** (`6E=F`, `6B=F`, `6A=F`, `6N=F` ve ters çevrimli `6J=F`, `6C=F`, `6S=F`) ile tam gövdeli OHLC mum verisi.
+- `1m` – `1M` arası zaman dilimleri, ara periyotların (`2h`, `4h`, `8h`, `1W`, `1M`) sunucu tarafında birleştirilmesi, saat dilimi seçimi (NY, Londra, UTC, Yerel) ve TradingView Lightweight Charts arayüzü.
 
-Kurumsal yazılım stajı sırasında temelleri atılan **3/4 Katmanlı Mimari (N-Tier)** prensipleri üzerine inşa edilmiştir. Platform; CFTC kurumsal pozisyonlanma raporlarını (COT), Forex Factory yüksek etkili ekonomik haber beslemelerini ve Deriv üzerinden gerçek zamanlı mum verilerini toplayarak algoritmik analizlerden geçirir ve Google Gemini yapay zekası ile kapsamlı makroekonomik piyasa raporları üretir.
+### 2. CFTC COT Kurumsal Pozisyon Analizi (`/cot.html`)
+- ABD Emtia Vadeli İşlemler Komisyonu (CFTC) Socrata API üzerinden **17 kontrat** (11 FX, 3 Emtia, 3 ABD Tahvili) için haftalık net kurumsal pozisyon takibi.
+- **6A, 12A, 24A ve 48A** normalize edilmiş yüzde skorları (`0–100`), en güçlü / en zayıf varlık vurgusu, geçmiş grafik modalı ve **52 haftalık Zaman Makinesi** kaydırıcısı.
+- **Tatil Sarkmasına Duyarlı Otomatik Güncelleme (`CotRefreshBackgroundService`):** CFTC raporları normalde Cuma 15:30 ET'de açıklanır ancak ABD resmi tatillerinde Pazartesi/Salı gününe sarkabilir. Arka plan servisi Cuma 15:00 ET – Salı 19:00 ET penceresinde 15 dakikada bir (diğer günler saatlik/2 saatlik) tek satırlık tarih kontrolü yapar; yeni rapor çıktığı anda önbellek sürümünü atomik olarak artırıp verileri yeniler.
+- **COT Backtest Uç Noktası (`/api/cot/backtest`):** Geçmiş haftalarda en güçlü/en zayıf FX ayrışmasının haftalık getiri simülasyonu.
+
+### 3. Mevsimsellik & Algoritmik Kesişim Analizi (`/seasonality.html`)
+- Son **5, 10 ve 20 yılın** günlük ortalama YTD (%) getiri eğrilerinin karşılaştırılması.
+- **Kantitatif Kesişim Tespiti:** Simetrik üçgen ağırlıklı düzleştirme, varlık volatilitesine uyarlanan **ZigZag** salınım analizi, **Pearson korelasyonu** ($r \ge 0.55$) ve **maksimum ters çekilme (MAE)** kontrolü ile tüm seçili vadelerin gerçekten aynı yönde hareket ettiği tarih aralıklarının otomatik işaretlenmesi.
+
+### 4. Çoklu Zaman Dilimli Volatilite Sıkışma Tarayıcısı (`/squeeze.html`)
+- `1W`, `1D`, `4H` ve `1H` zaman dilimlerinde 20 periyotluk Bollinger Band genişliğini son 100 barlık ortalamasıyla karşılaştırır (`<= %50` sıkışma eşiği).
+- Sıkışmanın kesintisiz kaç mumdur sürdüğünü hesaplar ve `SemaphoreSlim` kontrollü paralel tarama ile en çok zaman diliminde sıkışan piyasaları üstte listeler.
+
+### 5. İki Haftalık Ekonomik Takvim (`/calendar.html`)
+- **Hibrit Veri Kaynağı:** **Bu Hafta** için resmi **Forex Factory JSON**, **Sonraki Hafta** (ve olası rate-limit yedeği) için **FXStreet Calendar** ve **TradingView Calendar** entegrasyonu.
+- Yüksek / Orta etki filtresi, banka tatilleri (`TATİL`), **TSİ / New York / Londra / UTC** saat dilimi seçimi ve açıklanan–beklenti renklendirmesi.
+
+### 6. 5 Sütunlu Hibrit Makro Sentez Motoru (`/ai-agent.html`)
+- Seçilen parite için platformdaki **5 canlı veri akışını** (COT ayrışması, Mevsimsellik, Bollinger Sıkışması, Williams %R 14 ve yaklaşan Ekonomik Takvim) paralel olarak toplayıp **Bileşik Makro Uyum Skoru (`-100` … `+100`)** ve yönetici özeti üretir.
+- **Zero-Token + Önbellekli AI Mimarisi:** Harici LLM kotası gerektirmeden çalışan deterministik C# sentez motoru temel katmandır. `GEMINI_API_KEY` tanımlandığında **4 saat önbellekli** `gemini-3.5-flash-lite` yorumu eklenir; kota aşımı veya bağlantı sorununda 15 dakikalık devre kesiciyle kesintisiz olarak kantitatif özete dönülür.
 
 ---
 
-## ✨ Öne Çıkan Özellikler
+## Mimari Yapı
 
-- 🏛️ **Çok Katmanlı Mimari (N-Tier):** `Core`, `Business`, `DataAccess` ve `Presentation` katmanlarıyla gevşek bağlı (loosely-coupled), SOLID prensiplerine ve Dependency Injection (DI) yapısına uygun sürdürülebilir mimari.
-- ⚡ **Gerçek Zamanlı Piyasa Akışı (WebSockets):** `System.Net.WebSockets.ClientWebSocket` altyapısıyla Deriv API'ye bağlanarak düşük gecikmeli canlı mum verisi ve geçmiş veri akışı.
-- 📊 **Kurumsal Pozisyonlanma Analizi (CFTC COT):**
-  - ABD Emtia Vadeli İşlemler Komisyonu (CFTC) büyük spekülatör ve fon net pozisyonlanma verilerinin takibi.
-  - 6 aylık ve 1 yıllık normalize edilmiş COT endeks skorları ve kurumsal yön (bias) hesaplaması.
-  - Geçmişe dönük COT sinyal simülasyonu ve **Backtesting** motoru.
-- 🎯 **Çoklu Zaman Dilimli Volatilite Sıkışma Tarayıcısı (Squeeze Scanner):**
-  - Bollinger Bantları ve Keltner Kanalları arasındaki sıkışmayı (Compression) 1 dakikadan 1 güne kadar farklı zaman dilimlerinde (Multi-timeframe) tarayan algoritma.
-  - Olası patlama/kırılım noktalarını ve bar bazlı sıkışma sürelerini tespit edebilme.
-- 📅 **Haftalık Ekonomik Takvim Entegrasyonu:**
-  - Forex Factory XML beslemesi üzerinden haftalık yüksek etkili ekonomik takvim verilerinin otomatik olarak çekilmesi ve filtrelenmesi.
-- 🤖 **Yapay Zeka Destekli Makro Analist (Google Gemini Entegrasyonu):**
-  - Teknik sıkışma (Squeeze) verilerini, COT kurumsal sentiment'ini ve ekonomik takvim katalizörlerini birleştirerek kurumsal dilde otomatik makro analiz raporu üreten yapay zeka ajanı.
-  - Yatırım tavsiyesi içermeyen, risk uyarı kurallarına sadık kalan özel prompt mühendisliği.
-- ⚡ **Yüksek Başarımlı Bellek İçi Önbellekleme (IMemoryCache):**
-  - Harici veri kaynaklarına yapılan istekleri ve sunucu maliyetlerini düşüren, yanıt sürelerini milisaniyelere indiren önbellek katmanı.
+Proje 4 katmanlı (N-Tier) mimari ile ayrıştırılmıştır:
 
----
-
-## 🏗️ Mimari Yapı (N-Tier)
-
-Proje, kurumsal yazılım standartlarına uygun şekilde 4 ana katmana ayrılmıştır:
-
-```
+```text
 MarketDataAnalytics/
-├── MarketDataApp.Core/              # Varlıklar, DTO'lar ve Servis Arayüzleri
-│   ├── Entities/                    # CandleStick, Temel model yapıları
-│   ├── DTOs/                        # AiMacroModels, CotAnalysisDto, BacktestResultDto
-│   └── Interfaces/                  # ICotService, IMarketService, IMarketApiClient
+├── MarketDataApp.Core/                 # Varlıklar, DTO modelleri ve servis arayüzleri
+│   ├── Entities/                       # CandleStick
+│   ├── DTOs/                           # CandleStickDTO, CotAnalysisDto, BacktestResultDto, AiMacroModels
+│   └── Interfaces/                     # IMarketApiClient, IMarketService, ICotService
 │
-├── MarketDataApp.Business/          # İş mantığı, algoritmik tarama ve yapay zeka servisleri
-│   └── Services/
-│       ├── AiMacroService.cs        # Gemini LLM sentezi ve ekonomik takvim servisi
-│       ├── CotService.cs            # CFTC pozisyonlanma analizi ve backtest motoru
-│       ├── SqueezeService.cs        # Çoklu zaman dilimli volatilite sıkışma algoritması
-│       ├── SeasonalityService.cs    # Geçmiş mevsimsellik ve döngü analizleri
-│       └── MarketService.cs         # Piyasa veri koordinasyon servisi
-│
-├── MarketDataApp.DataAccess/        # Dış kaynaklar, API istemcileri ve WebSockets
+├── MarketDataApp.DataAccess/           # Dış piyasa veri istemcileri
 │   └── Clients/
-│       └── DerivApiClient.cs        # Asenkron WebSocket canlı piyasa istemcisi
+│       └── DerivApiClient.cs           # Binance REST, Deriv WebSocket ve CME Futures OHLC istemcisi
 │
-└── MarketDataApp.Presentation/      # ASP.NET Core Web API ve Web Kullanıcı Arayüzü
-    ├── Controllers/                 # RESTful API Controller sınıfları (Swagger entegreli)
-    └── wwwroot/                     # HTML5, CSS3 ve JavaScript dinamik gösterge panelleri
+├── MarketDataApp.Business/             # İş mantığı ve analitik servisler
+│   └── Services/
+│       ├── MarketService.cs            # Mum önbellekleme, 1W / 1M birleştirme
+│       ├── CotService.cs               # CFTC COT analizi, sürüm bazlı önbellek ve backtest
+│       ├── SeasonalityService.cs       # 5Y / 10Y / 20Y YTD mevsimsellik hesaplamaları
+│       ├── SqueezeService.cs           # Çoklu zaman dilimli Bollinger sıkışma tarayıcısı
+│       └── AiMacroService.cs           # 5 sütunlu makro sentez, takvim ve önbellekli Gemini katmanı
+│
+├── MarketDataApp.Presentation/         # ASP.NET Core Web API, arka plan servisi ve web arayüzü
+│   ├── Controllers/                    # Market, Cot, Seasonality, Squeeze, Calendar, AiMacro
+│   ├── Services/                       # CotRefreshBackgroundService (otomatik CFTC tarih takibi)
+│   └── wwwroot/                        # HTML5 / CSS3 / Vanilla JS terminal sayfaları
+│
+├── Dockerfile                          # Çok aşamalı .NET 10 production imajı
+└── render.yaml                         # Render.com tek tık Blueprint yapılandırması
 ```
 
 ---
 
-## 🛠️ Teknoloji Yığını
+## Teknoloji Yığını
 
-| Katman / Alan | Teknoloji | Açıklama |
-|---|---|---|
-| **Platform & Dil** | C# 13, .NET 10 | Modern, asenkron ve yüksek performanslı backend |
-| **Web API Çerçevesi** | ASP.NET Core Web API | RESTful mimari, Dependency Injection |
-| **Ağ & Canlı İletişim** | `System.Net.WebSockets` | Düşük gecikmeli iki yönlü soket veri akışı |
-| **Yapay Zeka (LLM)** | Google Gemini API | Makroekonomik piyasa sentezi ve raporlama |
-| **Önbellek & Performans** | In-Memory Caching (`IMemoryCache`) | Harici API sınırlarını koruma ve hızlı yanıt |
-| **Veri Ayrıştırma** | `System.Text.Json`, `System.Xml.Linq` | JSON ve XML akışlarının işlenmesi |
-| **API Dokümantasyonu** | Swagger / OpenAPI (Swashbuckle) | İnteraktif API test ve dokümantasyon arayüzü |
-| **Kullanıcı Arayüzü** | HTML5, CSS3, Modern JavaScript | Responsive finansal gösterge ve analiz panelleri |
+| Alan | Teknoloji |
+|---|---|
+| Backend | C# 13, .NET 10, ASP.NET Core Web API, `BackgroundService` |
+| Ağ & Veri | `HttpClient`, `ClientWebSocket`, `System.Text.Json`, `System.Xml.Linq` |
+| Önbellekleme | `IMemoryCache` (sürüm bazlı COT önbelleği, 4 saatlik AI önbelleği) |
+| Frontend | HTML5, CSS3, Vanilla JavaScript, TradingView Lightweight Charts, Chart.js |
+| Dokümantasyon | Swagger / OpenAPI (`/swagger`) |
+| Dağıtım | Docker, Render.com (`render.yaml`) |
 
 ---
 
-## 🏁 Kurulum ve Çalıştırma
+## Yerel Kurulum
 
 ### Gereksinimler
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (veya .NET 8 / 9)
-- [Visual Studio 2022/2025](https://visualstudio.microsoft.com/) veya [VS Code](https://code.visualstudio.com/)
-- [Google AI Studio](https://aistudio.google.com/) üzerinden ücretsiz alınabilen Gemini API Anahtarı
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- *(Opsiyonel)* [Google AI Studio](https://aistudio.google.com/) üzerinden ücretsiz alınabilen Gemini API anahtarı — anahtar girilmezse Makro Sentez Motoru yerleşik Zero-Token moduyla çalışmaya devam eder.
 
-### Adım Adım Kurulum
+### Çalıştırma
 
-1. **Projeyi Klonlayın:**
-   ```bash
-   git clone https://github.com/tarikthedev/MarketDataAnalytics.git
-   cd MarketDataAnalytics
-   ```
+```bash
+git clone https://github.com/tarikthedev/MarketDataAnalytics.git
+cd MarketDataAnalytics
+dotnet restore
+dotnet run --project MarketDataApp.Presentation
+```
 
-2. **API Anahtarını Yapılandırın:**
-   `MarketDataApp.Presentation/appsettings.json` dosyasını açıp Gemini API anahtarınızı ekleyin:
-   ```json
-   {
-     "Gemini": {
-       "ApiKey": "BURAYA_GEMINI_API_ANAHTARINIZI_YAZIN",
-       "Model": "gemini-2.5-flash"
-     }
-   }
-   ```
-   *(Alternatif olarak işletim sistemi ortam değişkeni olarak da tanımlayabilirsiniz: `set GEMINI_API_KEY="ANAHTARINIZ"`)*
+*(Opsiyonel)* Gemini AI yorumunu etkinleştirmek için ortam değişkeni tanımlayabilir veya `.gitignore` ile korunan `MarketDataApp.Presentation/appsettings.Development.json` dosyasına ekleyebilirsiniz:
 
-3. **Bağımlılıkları Yükleyin ve Derleyin:**
-   ```bash
-   dotnet restore
-   dotnet build
-   ```
+```json
+{
+  "Gemini": {
+    "ApiKey": "GEMINI_API_ANAHTARINIZ",
+    "Model": "gemini-3.5-flash-lite"
+  }
+}
+```
 
-4. **Projeyi Başlatın:**
-   ```bash
-   dotnet run --project MarketDataApp.Presentation
-   ```
+Uygulama başladıktan sonra:
+- **Web Terminali:** `http://localhost:5000/` (veya konsolda yazan port)
+- **Swagger API Dokümantasyonu:** `http://localhost:5000/swagger`
+- **Sağlık Kontrolü:** `http://localhost:5000/health`
 
-5. **Arayüze Erişin:**
-   - **Web Terminali:** `http://localhost:5000/index.html` (veya terminalde belirtilen port)
-   - **Swagger API Dokümantasyonu:** `http://localhost:5000/swagger`
+### Docker ile Çalıştırma
+
+```bash
+docker build -t marketdata-analytics .
+docker run -p 10000:10000 -e GEMINI_API_KEY="OPSİYONEL_ANAHTAR" marketdata-analytics
+```
 
 ---
 
-## 📡 API Uç Noktaları (Endpoints)
+## API Uç Noktaları
 
 | Metot | Uç Nokta | Açıklama |
 |---|---|---|
-| `GET` | `/api/market/candles` | WebSocket üzerinden canlı veya geçmiş mum verilerini getirir |
-| `GET` | `/api/cot/overview` | Kurumsal CFTC COT pozisyonlanma ve bias verilerini listeler |
-| `GET` | `/api/cot/history/{currency}` | Belirli bir para biriminin geçmiş COT verilerini getirir |
-| `GET` | `/api/cot/backtest` | COT stratejisi üzerinde geçmişe dönük simülasyon çalıştırır |
-| `GET` | `/api/squeeze` | Çoklu zaman diliminde volatilite sıkışması olan piyasaları tarar |
-| `GET` | `/api/seasonality/{symbol}` | Paritenin aylık döngüsel mevsimsellik verilerini döner |
-| `GET` | `/api/calendar/all` | Bu haftanın yüksek etkili ekonomik haberlerini listeler |
-| `GET` | `/api/aimacro/report/{symbol}` | Yapay zeka destekli makroekonomik analiz raporu oluşturur |
+| `GET` | `/api/market/candles?symbol=EURUSD&interval=1d&limit=500` | Geçmiş ve güncel OHLC mum verileri |
+| `GET` | `/api/cot/overview?weeksAgo=0` | 17 kontrat için CFTC COT skorları ve haftalık değişimler |
+| `GET` | `/api/cot/history/{currency}` | Seçili kontratın haftalık net pozisyon geçmişi |
+| `GET` | `/api/cot/backtest?weeks=10` | COT FX stratejisi geçmiş performans simülasyonu |
+| `GET` | `/api/cot/status` | Son CFTC rapor tarihi ve otomatik takip penceresi durumu |
+| `POST` | `/api/cot/check-updates` | CFTC üzerinde yeni rapor kontrolünü manuel tetikler |
+| `GET` | `/api/seasonality/{symbol}` | 5Y / 10Y / 20Y günlük ortalama YTD mevsimsellik serileri |
+| `GET` | `/api/squeeze` | Çoklu zaman dilimli volatilite sıkışma tarama sonuçları |
+| `GET` | `/api/calendar/all?includeMedium=false` | Bu hafta ve sonraki hafta ekonomik takvim verileri |
+| `GET` | `/api/ai/analyze?symbol=EURUSD` | 5 sütunlu makro sentez skoru ve özet raporu |
+| `GET` | `/health` | Servis sağlık kontrolü |
 
 ---
 
-## 🔒 Güvenlik & Kurumsal Pratikler
-
-* **Gizlilik:** Özel API anahtarları kaynak koduna asla gömülmez; `IConfiguration` ve `.gitignore` ile korunan yerel dosyalardan okunur.
-* **Hata Toleransı:** Harici API çağrıları (Forex Factory, CFTC, Deriv, Gemini) try-catch ve fallback mekanizmalarıyla korunarak servis sürekliliği sağlanmıştır.
-* **Kaynak Optimizasyonu:** Dış kaynak istekleri `IMemoryCache` üzerinde tutularak gereksiz ağ trafiği ve kota aşımı engellenmiştir.
-
----
-
-## 👨‍💻 Geliştirici
+## Geliştirici
 
 **Tarık Kocaçiftçi**  
-* Kocaeli Üniversitesi – Yazılım Mühendisliği  
-* **E-posta:** [tarikthedev@gmail.com](mailto:tarikthedev@gmail.com)  
-* **GitHub:** [github.com/tarikthedev](https://github.com/tarikthedev)
+Kocaeli Üniversitesi – Yazılım Mühendisliği  
+[GitHub](https://github.com/tarikthedev) · [tarikthedev@gmail.com](mailto:tarikthedev@gmail.com)

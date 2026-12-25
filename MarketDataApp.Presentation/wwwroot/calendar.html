@@ -1,10 +1,12 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Haftalık Ekonomik Takvim</title>
-    <link rel="stylesheet" href="/css/navbar.css">
+    <title>Ekonomik Takvim – Bu Hafta &amp; Sonraki Hafta</title>
+    <link rel="stylesheet" href="/css/navbar.css?v=4">
+    <link rel="stylesheet" href="/css/info-hint.css?v=3">
+    <script src="/js/info-hint.js?v=3" defer></script>
     <style>
         * {
             box-sizing: border-box;
@@ -17,21 +19,94 @@
             overflow: hidden;
             background-color: #131722;
             color: #d1d4dc;
-            font-family: -apple-system, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             display: flex;
             flex-direction: column;
         }
 
         .header-bar {
             padding: 0 20px;
-            margin: 0 auto 15px auto;
+            margin: 0 auto 14px auto;
             width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
         }
 
-            .header-bar p {
-                color: #787b86;
-                font-size: 14px;
-                margin-top: 5px;
+        .header-title-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+            .header-title-row h2 {
+                margin: 0;
+                font-size: 21px;
+                font-weight: 600;
+                color: #ffffff;
+            }
+
+        .header-bar .subtitle {
+            color: #787b86;
+            font-size: 13px;
+            margin: 4px 0 0 0;
+        }
+
+        .calendar-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .filter-pill-group {
+            display: flex;
+            gap: 4px;
+            background: #1e222d;
+            padding: 4px;
+            border-radius: 8px;
+            border: 1px solid #363c4e;
+        }
+
+        .filter-pill {
+            background: transparent;
+            color: #787b86;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+            .filter-pill:hover {
+                color: #d1d4dc;
+            }
+
+            .filter-pill.active {
+                background: #2962ff;
+                color: #ffffff;
+            }
+
+        .jump-btn {
+            background: rgba(124, 77, 255, 0.14);
+            border: 1px solid rgba(124, 77, 255, 0.45);
+            color: #b388ff;
+            padding: 7px 13px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+            .jump-btn:hover {
+                background: rgba(124, 77, 255, 0.26);
+                color: #ffffff;
             }
 
         .calendar-container {
@@ -41,7 +116,108 @@
             padding: 20px;
             flex: 1;
             overflow-y: auto;
-            margin: 0 20px 20px 20px;
+            margin: 0 20px 10px 20px;
+            scroll-behavior: smooth;
+        }
+
+            .calendar-container::-webkit-scrollbar {
+                width: 6px;
+            }
+
+            .calendar-container::-webkit-scrollbar-thumb {
+                background: #363c4e;
+                border-radius: 4px;
+            }
+
+        .week-section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+            .week-section-header.this-week {
+                background: rgba(41, 98, 255, 0.12);
+                border: 1px solid rgba(41, 98, 255, 0.35);
+            }
+
+            .week-section-header.next-week {
+                margin-top: 34px;
+                background: rgba(124, 77, 255, 0.14);
+                border: 1px solid rgba(124, 77, 255, 0.45);
+            }
+
+        .week-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .week-badge {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            text-transform: uppercase;
+        }
+
+            .week-badge.current {
+                background: #2962ff;
+                color: #ffffff;
+            }
+
+            .week-badge.upcoming {
+                background: #7c4dff;
+                color: #ffffff;
+            }
+
+        .week-range-text {
+            color: #9aa0a6;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .day-card {
+            background: #171b26;
+            border: 1px solid #2e3445;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            overflow: hidden;
+        }
+
+            .day-card.today {
+                border: 2px solid #26a69a;
+                background: rgba(38, 166, 154, 0.04);
+            }
+
+            .day-card.next-week-day {
+                border-left: 3px solid #7c4dff;
+            }
+
+        .day-header {
+            background: #262b38;
+            padding: 11px 18px;
+            font-weight: 700;
+            font-size: 15px;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .day-empty {
+            padding: 16px 20px;
+            text-align: center;
+            color: #787b86;
+            font-style: italic;
+            font-size: 13px;
         }
 
         table {
@@ -51,37 +227,67 @@
         }
 
         th {
-            background: #2a2e39;
+            background: rgba(42, 46, 57, 0.65);
             color: #787b86;
-            padding: 12px 15px;
+            padding: 9px 15px;
             font-weight: 600;
-            font-size: 13px;
+            font-size: 11.5px;
             text-transform: uppercase;
+            letter-spacing: 0.4px;
         }
 
         td {
-            padding: 15px;
-            border-bottom: 1px solid #2a2e39;
-            font-size: 14px;
+            padding: 12px 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            font-size: 13.5px;
         }
 
         tr:hover {
-            background: rgba(255,255,255,0.02);
+            background: rgba(255, 255, 255, 0.025);
         }
 
-        .row-today {
-            background-color: rgba(38, 166, 154, 0.15) !important; /* Hafif transparan yeşil */
-            border-left: 4px solid #26a69a; /* Sol tarafa vurgu çizgisi */
-        }
-
-        .impact-high {
-            color: #ef5350;
-            font-weight: bold;
-            background: rgba(239,83,80,0.1);
-            padding: 4px 8px;
+        .impact-badge {
+            padding: 3px 7px;
             border-radius: 4px;
-            font-size: 12px;
+            font-size: 11px;
+            font-weight: 700;
+            display: inline-block;
         }
+
+            .impact-badge.high {
+                color: #ef5350;
+                background: rgba(239, 83, 80, 0.14);
+                border: 1px solid rgba(239, 83, 80, 0.35);
+            }
+
+            .impact-badge.medium {
+                color: #ff9800;
+                background: rgba(255, 152, 0, 0.14);
+                border: 1px solid rgba(255, 152, 0, 0.35);
+            }
+
+            .impact-badge.holiday {
+                color: #9ca3af;
+                background: rgba(156, 163, 175, 0.12);
+                border: 1px solid rgba(156, 163, 175, 0.3);
+            }
+
+        .tz-select {
+            background: #1e222d;
+            color: #d1d4dc;
+            border: 1px solid #363c4e;
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+        }
+
+            .tz-select:hover, .tz-select:focus {
+                border-color: #2962ff;
+                color: #ffffff;
+            }
     </style>
 </head>
 <body>
@@ -99,174 +305,354 @@
     </div>
 
     <div class="header-bar">
-        <h2>📅 Haftalık Genel Ekonomik Takvim</h2>
-        <p>Piyasalara volatilite getirebilecek, bu hafta beklenen tüm <b>Yüksek Etkili (Kırmızı)</b> makroekonomik veriler aşağıda listelenmiştir.</p>
+        <div>
+            <div class="header-title-row">
+                <h2>📅 Ekonomik Takvim</h2>
+                <div class="info-hint" tabindex="0">
+                    <button type="button" class="info-hint-trigger" aria-label="Ekonomik Takvim Nedir?">
+                        <span class="info-hint-icon">?</span>
+                        <span>Nedir?</span>
+                    </button>
+                    <div class="info-hint-popover">
+                        <h4>📅 Ekonomik Takvim Nedir?</h4>
+                        <p>Merkez bankalarının faiz kararları, enflasyon (TÜFE/PCE), büyüme (GSYİH) ve istihdam gibi piyasalarda sert fiyat hareketleri yaratan makroekonomik verilerin yayın saatlerini listeler.</p>
+                        <ul>
+                            <li><strong>Bu Hafta &amp; Sonraki Hafta:</strong> Hem içinde bulunduğumuz hafta hem de gelecek haftanın planlanan verileri ayrı bölümlerde gösterilir.</li>
+                            <li><strong>Beklenti vs. Açıklanan:</strong> Açıklanan veri beklentiden ciddi şekilde saparsa ilgili para biriminde yüksek volatilite oluşur.</li>
+                            <li><strong>Saat Dilimi:</strong> Tüm yayın saatleri otomatik olarak <strong>Türkiye Saati (TSİ / UTC+3)</strong> formatına çevrilir.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <p class="subtitle">Piyasalara volatilite getirebilecek <b>Bu Hafta</b> ve <b>Sonraki Hafta</b> makroekonomik katalizörleri (TSİ).</p>
+        </div>
+
+        <div class="calendar-controls">
+            <select id="calendarTzSelect" class="tz-select" onchange="onTimezoneChange()" title="Saat Dilimi">
+                <option value="Europe/Istanbul" selected>🇹🇷 Türkiye (TSİ)</option>
+                <option value="America/New_York">🇺🇸 New York (EST/EDT)</option>
+                <option value="Europe/London">🇬🇧 Londra (GMT/BST)</option>
+                <option value="UTC">🌐 UTC</option>
+            </select>
+            <div class="filter-pill-group">
+                <button class="filter-pill active" id="btnHighOnly" onclick="setImpactMode(false)">Sadece Yüksek Etki</button>
+                <button class="filter-pill" id="btnWithMedium" onclick="setImpactMode(true)">Yüksek + Orta Etki</button>
+            </div>
+            <button class="jump-btn" onclick="scrollToNextWeek()">Sonraki Haftaya Git ↓</button>
+        </div>
     </div>
 
     <div id="calendarContainer" class="calendar-container">
-        <!-- Günlük tablolar dinamik olarak buraya yüklenecek -->
+        <p style="text-align:center; color:#787b86; padding: 30px 0;">Ekonomik takvim verileri yükleniyor...</p>
     </div>
 
+
+    <footer class="terminal-footer">
+        <div class="footer-disclaimer">
+            <span>⚠️</span>
+            <span><strong>Yasal Uyarı:</strong> Bu platformda sunulan grafik, veri ve analizler yalnızca bilgilendirme amaçlıdır; <strong>yatırım tavsiyesi değildir.</strong></span>
+        </div>
+        <div class="footer-meta">
+            <span>MarketData Analytics</span>
+            <span class="footer-sep">•</span>
+            <span>Geliştiren: <a href="https://github.com/tarikthedev" target="_blank" rel="noopener noreferrer">Tarık Kocaçiftçi</a></span>
+            <span class="footer-sep">•</span>
+            <a href="/swagger" target="_blank" rel="noopener noreferrer">API Docs</a>
+            <span class="footer-sep">•</span>
+            <a href="https://github.com/tarikthedev/MarketDataAnalytics" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+    </footer>
+
     <script>
-        function convertToTurkishTime(timeStr) {
-            if (!timeStr) return "";
-            const cleanStr = timeStr.trim().toLowerCase();
-            const isPm = cleanStr.includes('pm');
-            const isAm = cleanStr.includes('am');
-            const timePart = cleanStr.replace('am', '').replace('pm', '').trim();
-            const parts = timePart.split(':');
-            if (parts.length !== 2) return timeStr;
+        let includeMedium = false;
+        let selectedTimeZone = 'Europe/Istanbul';
+        let cachedCalendarPayload = null;
 
-            let hours = parseInt(parts[0], 10);
-            const minutes = parseInt(parts[1], 10);
-            if (isNaN(hours) || isNaN(minutes)) return timeStr;
+        const tzShortLabelMap = {
+            'Europe/Istanbul': 'TSİ',
+            'America/New_York': 'NY',
+            'Europe/London': 'LDN',
+            'UTC': 'UTC'
+        };
 
-            if (isPm && hours < 12) hours += 12;
-            if (isAm && hours === 12) hours = 0;
-
-            hours += 3; // TRT farkı
-            if (hours >= 24) hours -= 24;
-            if (hours < 0) hours += 24;
-
-            return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')} (TRT)`;
+        function onTimezoneChange() {
+            selectedTimeZone = document.getElementById('calendarTzSelect').value;
+            if (cachedCalendarPayload) {
+                renderCalendarPayload(cachedCalendarPayload);
+            }
         }
 
-        function formatDateKey(d) {
-            const mm = String(d.getMonth() + 1).padStart(2, '0');
-            const dd = String(d.getDate()).padStart(2, '0');
-            const yyyy = d.getFullYear();
-            return `${mm}-${dd}-${yyyy}`;
+        function setImpactMode(withMedium) {
+            includeMedium = withMedium;
+            document.getElementById('btnHighOnly').classList.toggle('active', !withMedium);
+            document.getElementById('btnWithMedium').classList.toggle('active', withMedium);
+            fetchAllEvents();
         }
 
-        function formatTurkishDate(dateStr) {
-            if (!dateStr) return "";
-            const parts = dateStr.split('-');
-            if (parts.length !== 3) return dateStr;
-            const d = new Date(parts[2], parts[0] - 1, parts[1]);
-            return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', year: 'numeric' });
+        function scrollToNextWeek() {
+            const el = document.getElementById('nextWeekSection');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function formatEventTime(item) {
+            const imp = (item.impact || item.Impact || '').toLowerCase();
+            const rawTime = item.time || item.Time || '';
+            if (imp === 'holiday' || rawTime === 'Tüm Gün') {
+                return 'Tüm Gün';
+            }
+
+            const dateUtc = item.dateUtc || item.DateUtc;
+            const tzLabel = tzShortLabelMap[selectedTimeZone] || 'TSİ';
+            if (dateUtc) {
+                const d = new Date(dateUtc);
+                if (!isNaN(d.getTime())) {
+                    return d.toLocaleTimeString('tr-TR', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false,
+                        timeZone: selectedTimeZone
+                    }) + ` (${tzLabel})`;
+                }
+            }
+            return rawTime ? `${rawTime} (${tzLabel})` : '-';
+        }
+
+        function formatDateKeyYmd(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getEventYmdInSelectedTz(item) {
+            const imp = (item.impact || item.Impact || '').toLowerCase();
+            const rawDate = item.date || item.Date || '';
+
+            // Tüm gün tatillerinin takvim günü saat dilimine göre 1 gün geri/ileri kaymamalıdır
+            if (imp === 'holiday' && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+                return rawDate;
+            }
+
+            const dateUtc = item.dateUtc || item.DateUtc;
+            if (dateUtc) {
+                const d = new Date(dateUtc);
+                if (!isNaN(d.getTime())) {
+                    return new Intl.DateTimeFormat('en-CA', {
+                        timeZone: selectedTimeZone,
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit'
+                    }).format(d);
+                }
+            }
+            if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) return rawDate;
+            const segs = rawDate.split('-');
+            if (segs.length === 3) return `${segs[2]}-${segs[0]}-${segs[1]}`;
+            return rawDate;
+        }
+
+        function getActualColor(actualStr, forecastStr) {
+            if (!actualStr || actualStr === '-') return '#6b7280';
+            if (!forecastStr || forecastStr === '-') return '#ffffff';
+            const a = parseFloat(actualStr.replace(/[^\d.-]/g, ''));
+            const f = parseFloat(forecastStr.replace(/[^\d.-]/g, ''));
+            if (isNaN(a) || isNaN(f)) return '#ffffff';
+            if (a > f) return '#26a69a';
+            if (a < f) return '#ef5350';
+            return '#ffffff';
+        }
+
+        function formatTurkishDayHeader(ymdStr) {
+            const [y, m, d] = ymdStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            return dt.toLocaleDateString('tr-TR', {
+                day: 'numeric',
+                month: 'long',
+                weekday: 'long',
+                year: 'numeric'
+            });
+        }
+
+        function formatTurkishRange(mondayYmd) {
+            const [y, m, d] = mondayYmd.split('-').map(Number);
+            const start = new Date(y, m - 1, d);
+            const end = new Date(y, m - 1, d + 4);
+            const sStr = start.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+            const eStr = end.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+            return `${sStr} – ${eStr}`;
+        }
+
+        function renderWeekBlock(options) {
+            const { sectionId, isNextWeek, mondayYmd, events, todayYmd } = options;
+
+            const grouped = {};
+            events.forEach(ev => {
+                const key = getEventYmdInSelectedTz(ev);
+                if (!grouped[key]) grouped[key] = [];
+                grouped[key].push(ev);
+            });
+
+            const headerClass = isNextWeek ? 'next-week' : 'this-week';
+            const badgeClass = isNextWeek ? 'upcoming' : 'current';
+            const badgeLabel = isNextWeek ? 'SONRAKİ HAFTA' : 'BU HAFTA';
+            const titleText = isNextWeek
+                ? '⏭️ Gelecek Hafta Ekonomik Takvimi'
+                : '📌 Bu Hafta Ekonomik Takvimi';
+            const rangeStr = formatTurkishRange(mondayYmd);
+
+            let html = `
+                <div id="${sectionId}" class="week-section-header ${headerClass}">
+                    <div class="week-title-wrap">
+                        <span class="week-badge ${badgeClass}">${badgeLabel}</span>
+                        <strong style="font-size:16px; color:#fff;">${titleText}</strong>
+                    </div>
+                    <div class="week-range-text">${rangeStr} • ${events.length} veri</div>
+                </div>
+            `;
+
+            const [y, m, d] = mondayYmd.split('-').map(Number);
+            for (let offset = 0; offset < 5; offset++) {
+                const curr = new Date(y, m - 1, d + offset);
+                const dayKey = formatDateKeyYmd(curr);
+                const dayEvents = grouped[dayKey] || [];
+                const isToday = !isNextWeek && dayKey === todayYmd;
+
+                const cardClasses = ['day-card'];
+                if (isToday) cardClasses.push('today');
+                if (isNextWeek) cardClasses.push('next-week-day');
+
+                const badgeToday = isToday
+                    ? `<span style="background:#26a69a; color:#fff; padding:2px 8px; border-radius:4px; font-size:11px; margin-left:8px;">BUGÜN</span>`
+                    : '';
+                const nextWeekMiniTag = isNextWeek
+                    ? `<span style="font-size:11px; color:#b388ff; background:rgba(124,77,255,0.16); padding:2px 8px; border-radius:4px; font-weight:600;">Sonraki Hafta</span>`
+                    : '';
+
+                html += `
+                    <div class="${cardClasses.join(' ')}">
+                        <div class="day-header">
+                            <div>📅 ${formatTurkishDayHeader(dayKey)} ${badgeToday}</div>
+                            ${nextWeekMiniTag}
+                        </div>
+                `;
+
+                if (dayEvents.length === 0) {
+                    html += `<div class="day-empty">Bu gün için seçili etki düzeyinde planlanan önemli veri bulunmamaktadır.</div>`;
+                } else {
+                    html += `
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>SAAT</th>
+                                    <th>BİRİM</th>
+                                    <th>OLAY / HABER</th>
+                                    <th>AÇIKLANAN</th>
+                                    <th>BEKLENTİ</th>
+                                    <th>ÖNCEKİ</th>
+                                    <th>ETKİ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                    `;
+
+                    dayEvents.forEach(item => {
+                        const imp = (item.impact || item.Impact || 'High').toLowerCase();
+                        let impBadge = `<span class="impact-badge high">YÜKSEK</span>`;
+                        if (imp === 'medium') impBadge = `<span class="impact-badge medium">ORTA</span>`;
+                        else if (imp === 'holiday') impBadge = `<span class="impact-badge holiday">TATİL</span>`;
+
+                        const actual = item.actual || item.Actual || '-';
+                        const forecast = item.forecast || item.Forecast || '-';
+                        const previous = item.previous || item.Previous || '-';
+                        const actualColor = getActualColor(actual, forecast);
+
+                        html += `
+                            <tr>
+                                <td style="color:${imp === 'holiday' ? '#9ca3af' : '#5c8aff'}; font-weight:600; white-space:nowrap;">${formatEventTime(item)}</td>
+                                <td><strong style="font-size:14px; color:#fff;">${item.country || item.Country}</strong></td>
+                                <td style="color:${imp === 'holiday' ? '#9ca3af' : '#e5e7eb'}; font-weight:500;">${item.title || item.Title}</td>
+                                <td style="color:${actualColor}; font-weight:${actual !== '-' ? '700' : '400'};">${actual}</td>
+                                <td style="color:#9aa0a6;">${forecast}</td>
+                                <td style="color:#9aa0a6;">${previous}</td>
+                                <td>${impBadge}</td>
+                            </tr>
+                        `;
+                    });
+
+                    html += `</tbody></table>`;
+                }
+
+                html += `</div>`;
+            }
+
+            return html;
+        }
+
+        function renderCalendarPayload(data) {
+            const container = document.getElementById('calendarContainer');
+            const isArray = Array.isArray(data);
+            const now = new Date();
+            const dow = (now.getDay() + 6) % 7;
+            const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow);
+            const nextMon = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7);
+
+            const allCombined = isArray
+                ? data
+                : [...(data.thisWeek || data.ThisWeek || []), ...(data.nextWeek || data.NextWeek || [])];
+
+            const thisWeekStart = (!isArray && (data.thisWeekStart || data.ThisWeekStart)) || formatDateKeyYmd(mon);
+            const nextWeekStart = (!isArray && (data.nextWeekStart || data.NextWeekStart)) || formatDateKeyYmd(nextMon);
+            const source = isArray ? '' : (data.source || data.Source || '');
+
+            // Seçilen saat dilimine göre her olayı doğru haftaya ve güne yerleştir
+            const thisWeek = allCombined.filter(ev => getEventYmdInSelectedTz(ev) < nextWeekStart);
+            const nextWeek = allCombined.filter(ev => getEventYmdInSelectedTz(ev) >= nextWeekStart);
+
+            const todayYmd = new Intl.DateTimeFormat('en-CA', {
+                timeZone: selectedTimeZone,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).format(new Date());
+
+            let html = renderWeekBlock({
+                sectionId: 'thisWeekSection',
+                isNextWeek: false,
+                mondayYmd: thisWeekStart,
+                events: thisWeek,
+                todayYmd
+            });
+
+            html += renderWeekBlock({
+                sectionId: 'nextWeekSection',
+                isNextWeek: true,
+                mondayYmd: nextWeekStart,
+                events: nextWeek,
+                todayYmd
+            });
+
+            if (source) {
+                html += `<div style="text-align:right; font-size:11px; color:#6b7280; margin-top:8px;">Veri Kaynağı: ${source}</div>`;
+            }
+
+            container.innerHTML = html;
         }
 
         async function fetchAllEvents() {
             const container = document.getElementById('calendarContainer');
+            container.innerHTML = `<p style="text-align:center; color:#787b86; padding: 30px 0;">Ekonomik takvim verileri yükleniyor...</p>`;
+
             try {
-                const res = await fetch('/api/calendar/all');
-                const data = await res.json();
-
-                if (!data || data.length === 0) {
-                    container.innerHTML = `<p style="text-align:center; color:#787b86;">Görüntülenecek yüksek etkili haber bulunamadı.</p>`;
-                    return;
-                }
-
-                const groupedByDate = {};
-                data.forEach(item => {
-                    const dateKey = item.date || item.Date;
-                    if (!groupedByDate[dateKey]) {
-                        groupedByDate[dateKey] = [];
-                    }
-                    groupedByDate[dateKey].push(item);
-                });
-
-                const allDateKeys = Object.keys(groupedByDate);
-                allDateKeys.sort((a, b) => new Date(a) - new Date(b));
-
-                if (allDateKeys.length === 0) return;
-
-                const firstEventDate = new Date(allDateKeys[0]);
-                const day = firstEventDate.getDay();
-                const diffToMonday = firstEventDate.getDate() - day + (day === 0 ? -6 : 1);
-
-                const startDate = new Date(firstEventDate);
-                startDate.setDate(diffToMonday);
-                startDate.setHours(0, 0, 0, 0);
-
-                const lastEventDate = new Date(allDateKeys[allDateKeys.length - 1]);
-                const endDate = new Date(Math.max(lastEventDate.getTime(), startDate.getTime() + 6 * 24 * 60 * 60 * 1000));
-                endDate.setHours(0, 0, 0, 0);
-
-                const now = new Date();
-                const todayFormatted = formatDateKey(now);
-
-                let htmlContent = "";
-
-                let curr = new Date(startDate);
-                while (curr <= endDate) {
-                    // --- CUMARTESİ (6) VE PAZAR (0) GÜNLERİNİ LİSTEDEN TAMAMEN ATLA ---
-                    const dayOfWeek = curr.getDay();
-                    if (dayOfWeek === 0 || dayOfWeek === 6) {
-                        curr.setDate(curr.getDate() + 1);
-                        continue;
-                    }
-
-                    const dateStr = formatDateKey(curr);
-                    const events = groupedByDate[dateStr] || [];
-                    const isToday = dateStr === todayFormatted;
-
-                    const cardHighlightStyle = isToday ? "border: 2px solid #26a69a; background: rgba(38,166,154,0.05);" : "";
-                    const badgeToday = isToday ? `<span style="background:#26a69a; color:#fff; padding:2px 8px; border-radius:4px; font-size:12px; margin-left:10px;">BUGÜN</span>` : "";
-                    const turkceTarih = formatTurkishDate(dateStr);
-
-                    htmlContent += `
-                        <div style="background: #1e222d; border: 1px solid #363c4e; border-radius: 8px; margin-bottom: 20px; overflow: hidden; ${cardHighlightStyle}">
-                            <div style="background: #2a2e39; padding: 12px 20px; font-weight: bold; font-size: 16px; color: #fff; display:flex; align-items:center;">
-                                📅 ${turkceTarih} ${badgeToday}
-                            </div>
-                    `;
-
-                    if (events.length === 0) {
-                        htmlContent += `
-                            <div style="padding: 20px; text-align: center; color: #787b86; font-style: italic; font-size: 14px;">
-                                Bu gün için önemli veri bulunmamaktadır.
-                            </div>
-                        `;
-                    } else {
-                        htmlContent += `
-                            <table style="width: 100%; border-collapse: collapse; text-align: left;">
-                                <thead>
-                                    <tr style="border-bottom: 1px solid #363c4e; color: #787b86; font-size: 12px;"> 
-                                        <th style="padding: 10px 15px;">SAAT</th>
-                                        <th style="padding: 10px 15px;">BİRİM</th>
-                                        <th style="padding: 10px 15px;">OLAY / HABER</th>
-                                        <th style="padding: 10px 15px;">BEKLENTİ</th>
-                                        <th style="padding: 10px 15px;">ÖNCEKİ</th>
-                                        <th style="padding: 10px 15px;">ETKİ</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                        `;
-
-                        events.forEach(item => {
-                            const rawTime = item.time || item.Time;
-                            const turkceSaat = convertToTurkishTime(rawTime);
-                            htmlContent += `
-                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.02);">
-                                    <td style="padding: 12px 15px; color:#2962ff; font-weight:600;">${turkceSaat}</td>
-                                    <td style="padding: 12px 15px;"><strong style="font-size:15px;">${item.country || item.Country}</strong></td>
-                                    <td style="padding: 12px 15px; color:#fff; font-weight:500;">${item.title || item.Title}</td>
-                                    <td style="padding: 12px 15px; color:#26a69a;">${item.forecast || item.Forecast || "-"}</td>
-                                    <td style="padding: 12px 15px;">${item.previous || item.Previous || "-"}</td>
-                                    <td style="padding: 12px 15px;"><span style="color: #ef5350; background: rgba(239,83,80,0.1); padding: 3px 6px; border-radius: 4px; font-size: 11px; font-weight:bold;">YÜKSEK</span></td>
-                                </tr>
-                            `;
-                        });
-
-                        htmlContent += `
-                                </tbody>
-                            </table>
-                        `;
-                    }
-
-                    htmlContent += `</div>`;
-                    curr.setDate(curr.getDate() + 1);
-                }
-
-                container.innerHTML = htmlContent;
+                const res = await fetch(`/api/calendar/all?includeMedium=${includeMedium}`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                cachedCalendarPayload = await res.json();
+                renderCalendarPayload(cachedCalendarPayload);
             } catch (err) {
-                container.innerHTML = `<p style="text-align:center; color:#ef5350;">Bağlantı hatası: ${err.message}</p>`;
+                container.innerHTML = `<p style="text-align:center; color:#ef5350; padding: 30px 0;">Bağlantı hatası: ${err.message}</p>`;
             }
         }
 
         fetchAllEvents();
-                                
     </script>
 </body>
 </html>

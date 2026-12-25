@@ -34,4 +34,21 @@ public class CotController : ControllerBase
         var result = await _cotService.RunBacktestAsync(weeks);
         return Ok(result);
     }
+
+    [HttpGet("status")]
+    public IActionResult GetStatus()
+    {
+        return Ok(_cotService.GetStatus());
+    }
+
+    [HttpPost("check-updates")]
+    public async Task<IActionResult> CheckUpdates()
+    {
+        bool updated = await _cotService.CheckAndRefreshIfNewReportAsync(forceCheck: true);
+        return Ok(new
+        {
+            updated,
+            status = _cotService.GetStatus()
+        });
+    }
 }

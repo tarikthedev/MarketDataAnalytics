@@ -22,12 +22,12 @@ namespace MarketDataApp.Controllers
             return Ok(events);
         }
 
-        // TAKVİM SAYFASININ KULLANDIĞI (Bu haftanın tüm yüksek etkili haberleri)
+        // TAKVİM SAYFASININ KULLANDIĞI (Bu hafta + Sonraki hafta)
         [HttpGet("all")]
-        public async Task<IActionResult> GetAllEvents()
+        public async Task<IActionResult> GetAllEvents([FromQuery] bool includeMedium = false)
         {
-            var events = await _aiMacroService.GetAllHighImpactEventsAsync();
-            return Ok(events);
+            var calendar = await _aiMacroService.GetTwoWeekCalendarAsync(includeMedium);
+            return Ok(calendar);
         }
     }
 }

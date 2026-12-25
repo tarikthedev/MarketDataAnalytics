@@ -10,84 +10,254 @@ public class CotService : ICotService
     private readonly IMemoryCache _cache;
     private readonly HttpClient _httpClient;
 
+    // Tüm scoped istekler ve arka plan servisi arasında paylaşılan atomik sürüm/tarih durumu
+    private static int _cacheVersion = 1;
+    private static DateTime _latestKnownReportDate = DateTime.MinValue;
+    private static DateTime _lastProbeUtc = DateTime.MinValue;
+    private static readonly SemaphoreSlim _probeLock = new(1, 1);
+
+    private static readonly Dictionary<string, (string Code, string Name, string Group)> CftcContracts = new()
+    {
+        // DÖVİZLER
+        { "EUR", ("099741", "EURO FX", "FX") },
+        { "GBP", ("096742", "BRITISH POUND", "FX") },
+        { "JPY", ("097741", "JAPANESE YEN", "FX") },
+        { "AUD", ("232741", "AUSTRALIAN DOLLAR", "FX") },
+        { "NZD", ("112741", "NEW ZEALAND DOLLAR", "FX") },
+        { "CAD", ("090741", "CANADIAN DOLLAR", "FX") },
+        { "CHF", ("092741", "SWISS FRANC", "FX") },
+        { "USD", ("098662", "USD INDEX", "FX") },
+        { "ZAR", ("122741", "SOUTH AFRICAN RAND", "FX") },
+        { "MXN", ("095741", "MEXICAN PESO", "FX") },
+        { "BRL", ("102741", "BRAZILIAN REAL", "FX") },
+
+        // EMTİALAR
+        { "CL", ("067651", "CRUDE OIL", "Commodity") },
+        { "GC", ("088691", "GOLD", "Commodity") },
+        { "SI", ("084691", "SILVER", "Commodity") },
+
+        // TAHVİLLER
+        { "ZB", ("020601", "30-YEAR U.S. TREASURY BONDS", "Bond") },
+        { "ZN", ("043602", "10-YEAR U.S. TREASURY NOTES", "Bond") },
+        { "ZF", ("044601", "5-YEAR U.S. TREASURY NOTES", "Bond") }
+    };
+
     public CotService(IMemoryCache cache, HttpClient httpClient)
     {
         _cache = cache;
         _httpClient = httpClient;
     }
 
+    /// <summary>
+    /// CFTC normalde Cuma 15:30 ET'de rapor açıklar; ABD resmi tatillerinde ise Pazartesi/Salı gününe sarkabilir.
+    /// Bu pencerede (Cuma 15:00 ET - Salı 19:00 ET) yeni rapor kontrolü sıklaştırılır.
+    /// </summary>
+    public static bool IsInReleaseOrHolidayWindowUtc(DateTime utcNow)
+    {
+        DateTime easternNow = ConvertToEasternTime(utcNow);
+        return easternNow.DayOfWeek switch
+        {
+            DayOfWeek.Friday => easternNow.Hour >= 15,
+            DayOfWeek.Saturday => true,
+            DayOfWeek.Sunday => true,
+            DayOfWeek.Monday => true,
+            DayOfWeek.Tuesday => easternNow.Hour <= 19,
+            _ => false
+        };
+    }
+
+    private static DateTime ConvertToEasternTime(DateTime utcNow)
+    {
+        try
+        {
+            var tz = TimeZoneInfo.FindSystemTimeZoneById(
+                OperatingSystem.IsWindows() ? "Eastern Standard Time" : "America/New_York");
+            return TimeZoneInfo.ConvertTimeFromUtc(utcNow, tz);
+        }
+        catch
+        {
+            return utcNow.AddHours(-5);
+        }
+    }
+
+    public CotStatusDto GetStatus()
+    {
+        bool inWindow = IsInReleaseOrHolidayWindowUtc(DateTime.UtcNow);
+        return new CotStatusDto
+        {
+            LatestReportDate = _latestKnownReportDate == DateTime.MinValue ? null : _latestKnownReportDate,
+            LastCheckedUtc = _lastProbeUtc == DateTime.MinValue ? null : _lastProbeUtc,
+            IsReleaseOrHolidayWindow = inWindow,
+            CacheVersion = Volatile.Read(ref _cacheVersion),
+            RefreshCadence = inWindow
+                ? "Aktif Yayın/Tatil Takibi (15 dk)"
+                : "Standart Takip (60 dk)"
+        };
+    }
+
+    /// <summary>
+    /// CFTC Socrata API'sine sadece tek satırlık (~60 byte) hafif bir tarih sorgusu atar.
+    /// Yeni bir rapor tarihi tespit edilirse tüm COT önbelleğini anında geçersiz kılar (sürüm artırır).
+    /// </summary>
+    public async Task<bool> CheckAndRefreshIfNewReportAsync(bool forceCheck = false)
+    {
+        var now = DateTime.UtcNow;
+        var minInterval = IsInReleaseOrHolidayWindowUtc(now)
+            ? TimeSpan.FromMinutes(10)
+            : TimeSpan.FromMinutes(60);
+
+        if (!forceCheck && (now - _lastProbeUtc) < minInterval)
+        {
+            return false;
+        }
+
+        await _probeLock.WaitAsync();
+        try
+        {
+            now = DateTime.UtcNow;
+            if (!forceCheck && (now - _lastProbeUtc) < minInterval)
+            {
+                return false;
+            }
+
+            _lastProbeUtc = now;
+
+            DateTime? latestRemoteDate = await FetchLatestCftcReportDateAsync();
+            if (!latestRemoteDate.HasValue)
+            {
+                return false;
+            }
+
+            if (_latestKnownReportDate == DateTime.MinValue)
+            {
+                _latestKnownReportDate = latestRemoteDate.Value;
+                return false;
+            }
+
+            if (latestRemoteDate.Value > _latestKnownReportDate)
+            {
+                _latestKnownReportDate = latestRemoteDate.Value;
+                Interlocked.Increment(ref _cacheVersion);
+                return true;
+            }
+
+            return false;
+        }
+        finally
+        {
+            _probeLock.Release();
+        }
+    }
+
+    private async Task<DateTime?> FetchLatestCftcReportDateAsync()
+    {
+        try
+        {
+            // Referans kontrat (EUR - 099741) üzerinden en güncel rapor tarihini sorgula (~60 byte)
+            const string probeUrl =
+                "https://publicreporting.cftc.gov/resource/6dca-aqww.json?$select=report_date_as_yyyy_mm_dd&$where=cftc_contract_market_code='099741'&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=1";
+
+            string response = await _httpClient.GetStringAsync(probeUrl);
+            using var doc = JsonDocument.Parse(response);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0)
+            {
+                return null;
+            }
+
+            if (doc.RootElement[0].TryGetProperty("report_date_as_yyyy_mm_dd", out var dateProp) &&
+                DateTime.TryParse(dateProp.GetString(), out var parsedDate))
+            {
+                return parsedDate.Date;
+            }
+        }
+        catch
+        {
+            // Ağ hatasında mevcut önbelleği koru
+        }
+
+        return null;
+    }
+
     public async Task<List<CotAnalysisDto>> GetCotOverviewAsync(int weeksAgo = 0)
     {
-        return await _cache.GetOrCreateAsync($"COT_DATA_OVERVIEW_{weeksAgo}", async entry =>
+        // Render gibi ücretsiz sunucularda uyku sonrası gelen ilk istekte dahi yeni rapor varsa yakala
+        await CheckAndRefreshIfNewReportAsync(forceCheck: false);
+
+        int version = Volatile.Read(ref _cacheVersion);
+        string cacheKey = $"COT_DATA_OVERVIEW_v{version}_{weeksAgo}";
+
+        return await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12);
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(7);
 
-            // Kod, İsim ve GRUP (FX, Commodity, Bond)
-            var cftcCodes = new Dictionary<string, (string Code, string Name, string Group)>
+            // Tüm 17 kontratın ham geçmişini paralel ve sürüm bazlı önbellekten çek (Zaman Makinesi anlık çalışır!)
+            var semaphore = new SemaphoreSlim(6);
+            var tasks = CftcContracts.Select(async kvp =>
             {
-                // DÖVİZLER
-                { "EUR", ("099741", "EURO FX", "FX") },
-                { "GBP", ("096742", "BRITISH POUND", "FX") },
-                { "JPY", ("097741", "JAPANESE YEN", "FX") },
-                { "AUD", ("232741", "AUSTRALIAN DOLLAR", "FX") },
-                { "NZD", ("112741", "NEW ZEALAND DOLLAR", "FX") },
-                { "CAD", ("090741", "CANADIAN DOLLAR", "FX") },
-                { "CHF", ("092741", "SWISS FRANC", "FX") },
-                { "USD", ("098662", "USD INDEX", "FX") },
-                { "ZAR", ("122741", "SOUTH AFRICAN RAND", "FX") },
-                { "MXN", ("095741", "MEXICAN PESO", "FX") },
-                { "BRL", ("102741", "BRAZILIAN REAL", "FX") },
-                
-                // EMTİALAR
-                { "CL", ("067651", "CRUDE OIL", "Commodity") },
-                { "GC", ("088691", "GOLD", "Commodity") },
-                { "SI", ("084691", "SILVER", "Commodity") },
-                
-                // TAHVİLLER (YENİ)
-                { "ZB", ("020601", "30-YEAR U.S. TREASURY BONDS", "Bond") },
-                { "ZN", ("043602", "10-YEAR U.S. TREASURY NOTES", "Bond") },
-                { "ZF", ("044601", "5-YEAR U.S. TREASURY NOTES", "Bond") }
-            };
-
-            var result = new List<CotAnalysisDto>();
-
-            foreach (var kvp in cftcCodes)
-            {
-                var historyWeeklyNet = await FetchCftcSocrataDataAsync(kvp.Value.Code);
-                if (historyWeeklyNet.Count == 0) continue;
-
-                var sortedHistory = historyWeeklyNet.OrderBy(x => x.Date).ToList();
-
-                int targetIndex = sortedHistory.Count - 1 - weeksAgo;
-                if (targetIndex < 0) continue;
-
-                long currentNet = sortedHistory[targetIndex].Net;
-                long previousNet = targetIndex > 0 ? sortedHistory[targetIndex - 1].Net : currentNet;
-                int weeklyChange = (int)(currentNet - previousNet);
-
-                var validHistory = sortedHistory.Take(targetIndex + 1).Select(x => x.Net).ToList();
-
-                var net6m = validHistory.TakeLast(Math.Min(26, validHistory.Count)).ToList();
-                var net12m = validHistory.TakeLast(Math.Min(52, validHistory.Count)).ToList();
-                var net24m = validHistory.TakeLast(Math.Min(104, validHistory.Count)).ToList();
-                var net48m = validHistory.TakeLast(Math.Min(208, validHistory.Count)).ToList();
-
-                result.Add(new CotAnalysisDto
+                await semaphore.WaitAsync();
+                try
                 {
-                    Currency = kvp.Key,
-                    ContractName = kvp.Value.Name,
-                    Group = kvp.Value.Group, // GRUP BİLGİSİ EKLENDİ
-                    ReportDate = sortedHistory[targetIndex].Date,
-                    CurrentNetPosition = currentNet,
-                    WeeklyChange = weeklyChange,
-                    SixMonth = CalculateMetrics(currentNet, net6m),
-                    OneYear = CalculateMetrics(currentNet, net12m),
-                    TwoYear = CalculateMetrics(currentNet, net24m),
-                    FourYear = CalculateMetrics(currentNet, net48m)
-                });
+                    var historyWeeklyNet = await GetCachedContractHistoryAsync(version, kvp.Value.Code);
+                    if (historyWeeklyNet.Count == 0) return null;
+
+                    int targetIndex = historyWeeklyNet.Count - 1 - weeksAgo;
+                    if (targetIndex < 0) return null;
+
+                    long currentNet = historyWeeklyNet[targetIndex].Net;
+                    long previousNet = targetIndex > 0 ? historyWeeklyNet[targetIndex - 1].Net : currentNet;
+                    int weeklyChange = (int)(currentNet - previousNet);
+
+                    var validHistory = historyWeeklyNet.Take(targetIndex + 1).Select(x => x.Net).ToList();
+
+                    var net6m = validHistory.TakeLast(Math.Min(26, validHistory.Count)).ToList();
+                    var net12m = validHistory.TakeLast(Math.Min(52, validHistory.Count)).ToList();
+                    var net24m = validHistory.TakeLast(Math.Min(104, validHistory.Count)).ToList();
+                    var net48m = validHistory.TakeLast(Math.Min(208, validHistory.Count)).ToList();
+
+                    return new CotAnalysisDto
+                    {
+                        Currency = kvp.Key,
+                        ContractName = kvp.Value.Name,
+                        Group = kvp.Value.Group,
+                        ReportDate = historyWeeklyNet[targetIndex].Date,
+                        CurrentNetPosition = currentNet,
+                        WeeklyChange = weeklyChange,
+                        SixMonth = CalculateMetrics(currentNet, net6m),
+                        OneYear = CalculateMetrics(currentNet, net12m),
+                        TwoYear = CalculateMetrics(currentNet, net24m),
+                        FourYear = CalculateMetrics(currentNet, net48m)
+                    };
+                }
+                finally
+                {
+                    semaphore.Release();
+                }
+            });
+
+            var resolved = await Task.WhenAll(tasks);
+            var list = resolved.Where(x => x != null).Cast<CotAnalysisDto>().ToList();
+
+            if (weeksAgo == 0 && list.Count > 0)
+            {
+                var maxDate = list.Max(x => x.ReportDate).Date;
+                if (maxDate > _latestKnownReportDate)
+                {
+                    _latestKnownReportDate = maxDate;
+                }
             }
-            return result;
+
+            return list;
         }) ?? new List<CotAnalysisDto>();
+    }
+
+    private async Task<List<(DateTime Date, long Net)>> GetCachedContractHistoryAsync(int version, string cftcCode)
+    {
+        return await _cache.GetOrCreateAsync($"COT_RAW_v{version}_{cftcCode}", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(7);
+            var data = await FetchCftcSocrataDataAsync(cftcCode);
+            return data.OrderBy(x => x.Date).ToList();
+        }) ?? new List<(DateTime Date, long Net)>();
     }
 
     private async Task<List<(DateTime Date, long Net)>> FetchCftcSocrataDataAsync(string cftcCode)
@@ -142,23 +312,17 @@ public class CotService : ICotService
 
     public async Task<List<CotHistoryDto>> GetCotHistoryAsync(string currency)
     {
-        var cftcCodes = new Dictionary<string, string>
-        {
-            { "EUR", "099741" }, { "GBP", "096742" }, { "JPY", "097741" }, { "AUD", "232741" },
-            { "NZD", "112741" }, { "CAD", "090741" }, { "CHF", "092741" }, { "USD", "098662" },
-            { "ZAR", "122741" }, { "MXN", "095741" }, { "BRL", "102741" },
-            { "CL", "067651" }, { "GC", "088691" }, { "SI", "084691" },
-            // TAHVİLLER (YENİ)
-            { "ZB", "020601" }, { "ZN", "043602" }, { "ZF", "044601" }
-        };
+        string key = currency.ToUpperInvariant();
+        if (!CftcContracts.TryGetValue(key, out var contract)) return new List<CotHistoryDto>();
 
-        if (!cftcCodes.ContainsKey(currency)) return new List<CotHistoryDto>();
+        await CheckAndRefreshIfNewReportAsync(forceCheck: false);
+        int version = Volatile.Read(ref _cacheVersion);
 
-        return await _cache.GetOrCreateAsync($"COT_HISTORY_{currency}", async entry =>
+        return await _cache.GetOrCreateAsync($"COT_HISTORY_v{version}_{key}", async entry =>
         {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12);
-            var rawData = await FetchCftcSocrataDataAsync(cftcCodes[currency]);
-            return rawData.OrderBy(x => x.Date).Select(x => new CotHistoryDto
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(7);
+            var rawData = await GetCachedContractHistoryAsync(version, contract.Code);
+            return rawData.Select(x => new CotHistoryDto
             {
                 Time = x.Date.ToString("yyyy-MM-dd"),
                 Value = x.Net
@@ -207,7 +371,7 @@ public class CotService : ICotService
                 }
             }
             return prices;
-        });
+        }) ?? new Dictionary<DateTime, (double Open, double Close)>();
 
         DateTime tradeMonday = reportDate.Date;
         int daysUntilMonday = ((int)DayOfWeek.Monday - (int)tradeMonday.DayOfWeek + 7) % 7;
@@ -233,7 +397,6 @@ public class CotService : ICotService
             var weeklyData = await GetCotOverviewAsync(w);
             if (weeklyData == null || weeklyData.Count == 0) continue;
 
-            // SADECE "FX" GRUBUNU FİLTRELE (Tahvil veya Emtialar birbirleriyle cross parite yapılmaz)
             var fxData = weeklyData.Where(x => x.Group == "FX").ToList();
             if (fxData.Count < 2) continue;
 

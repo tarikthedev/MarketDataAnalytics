@@ -50,7 +50,7 @@ public class MarketService : IMarketService
 
         var result = raw.Select(candle => new CandleStickDTO
         {
-            Time = new DateTimeOffset(candle.OpenTime).ToUnixTimeSeconds(),
+            Time = new DateTimeOffset(DateTime.SpecifyKind(candle.OpenTime, DateTimeKind.Utc)).ToUnixTimeSeconds(),
             Open = candle.OpenPrice,
             High = candle.HighPrice,
             Low = candle.LowPrice,

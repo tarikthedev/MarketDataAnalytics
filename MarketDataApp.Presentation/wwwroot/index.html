@@ -1,11 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Forex Canlı Piyasa Grafiği</title>
     <!-- Ortak Navbar CSS -->
-    <link rel="stylesheet" href="/css/navbar.css">
+    <link rel="stylesheet" href="/css/navbar.css?v=4">
+    <link rel="stylesheet" href="/css/info-hint.css?v=3">
+    <script src="/js/info-hint.js?v=3" defer></script>
     <!-- Lightweight Charts -->
     <script src="https://unpkg.com/lightweight-charts@5.0.1/dist/lightweight-charts.standalone.production.js"></script>
 
@@ -164,13 +166,79 @@
             align-items: center;
             gap: 6px;
             font-size: 12px;
-            padding: 4px 8px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            background: rgba(30, 34, 45, 0.9);
+            border: 1px solid #2a2e39;
+        }
+
+        .tf-quick-group {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            background: #1e222d;
+            border: 1px solid #2a2e39;
+            padding: 3px;
+            border-radius: 6px;
+        }
+
+        .tf-quick-btn {
+            background: transparent;
+            color: #787b86;
+            border: none;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 9px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s;
+        }
+
+            .tf-quick-btn:hover {
+                color: #d1d4dc;
+                background: #2a2e39;
+            }
+
+            .tf-quick-btn.active {
+                background: #2962ff;
+                color: #ffffff;
+            }
+
+        .chart-loading-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(19, 23, 34, 0.72);
+            backdrop-filter: blur(2px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            z-index: 30;
+            font-size: 13px;
+            color: #d1d4dc;
             border-radius: 4px;
         }
 
+            .chart-loading-overlay.hidden {
+                display: none;
+            }
+
+        .mini-spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(41, 98, 255, 0.25);
+            border-top-color: #2962ff;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
         .dot {
-            width: 6px;
-            height: 6px;
+            width: 7px;
+            height: 7px;
             border-radius: 50%;
             background-color: #ef5350;
         }
@@ -179,6 +247,14 @@
                 background-color: #26a69a;
                 box-shadow: 0 0 6px #26a69a;
             }
+
+        .source-tag {
+            font-size: 11px;
+            color: #787b86;
+            padding-left: 8px;
+            margin-left: 2px;
+            border-left: 1px solid #2a2e39;
+        }
 
         .chart-wrapper {
             position: relative;
@@ -257,8 +333,33 @@
             </div>
         </div>
 
+        <div class="info-hint" tabindex="0">
+            <button type="button" class="info-hint-trigger" aria-label="Canlı Grafik Nedir?">
+                <span class="info-hint-icon">?</span>
+                <span>Nedir?</span>
+            </button>
+            <div class="info-hint-popover">
+                <h4>📈 Canlı Piyasa Grafiği Nedir?</h4>
+                <p>Majör döviz pariteleri, kıymetli madenler, kripto ve ABD endekslerini kurumsal mum (OHLC) kalitesinde anlık takip etmenizi sağlayan interaktif grafik terminalidir.</p>
+                <ul>
+                    <li><strong>Gerçek Kurumsal OHLC:</strong> FX paritelerinde CME Vadeli kontratları, BTCUSD'de ise canlı Binance akışı kullanılır.</li>
+                    <li><strong>OHLC &amp; Pips Bandı:</strong> Sol üstteki değerler fare imlecinin bulunduğu mumun Açılış, Yüksek, Düşük, Kapanış ve pip/yüzde değişimini gösterir.</li>
+                    <li><strong>Zaman &amp; Saat Dilimi:</strong> 1 dakikadan 1 aya kadar tüm periyotlarda New York, Londra, UTC veya yerel saatle analiz yapabilirsiniz.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="tf-quick-group" id="tfQuickGroup">
+            <button class="tf-quick-btn" data-tf="15m">15m</button>
+            <button class="tf-quick-btn" data-tf="1h">1h</button>
+            <button class="tf-quick-btn" data-tf="4h">4h</button>
+            <button class="tf-quick-btn active" data-tf="1d">1D</button>
+            <button class="tf-quick-btn" data-tf="1w">1W</button>
+            <button class="tf-quick-btn" data-tf="1M">1M</button>
+        </div>
+
         <!-- 1W VE 1M EKLENDİ -->
-        <select id="intervalSelect" class="tv-select">
+        <select id="intervalSelect" class="tv-select" title="Tüm Zaman Dilimleri">
             <option value="1m">1m</option>
             <option value="2m">2m</option>
             <option value="3m">3m</option>
@@ -282,14 +383,20 @@
             <option value="UTC">UTC</option>
         </select>
 
+
         <div class="status-badge">
             <span id="statusDot" class="dot"></span>
             <span id="statusText">Bağlanıyor...</span>
+            <span id="sourceTag" class="source-tag">OHLC</span>
         </div>
     </div>
 
     <!-- GRAFİK VE OHLC PANEL SARMALAYICI -->
     <div class="chart-wrapper">
+        <div id="chartLoading" class="chart-loading-overlay">
+            <div class="mini-spinner"></div>
+            <span>Piyasa verileri yükleniyor...</span>
+        </div>
         <div id="ohlcLegend" class="ohlc-legend">
             <span><span class="label">A:</span><span id="valO" class="val">-</span></span>
             <span><span class="label">Y:</span><span id="valH" class="val">-</span></span>
@@ -299,6 +406,23 @@
         </div>
         <div id="chart"></div>
     </div>
+
+
+    <footer class="terminal-footer">
+        <div class="footer-disclaimer">
+            <span>⚠️</span>
+            <span><strong>Yasal Uyarı:</strong> Bu platformda sunulan grafik, veri ve analizler yalnızca bilgilendirme amaçlıdır; <strong>yatırım tavsiyesi değildir.</strong></span>
+        </div>
+        <div class="footer-meta">
+            <span>MarketData Analytics</span>
+            <span class="footer-sep">•</span>
+            <span>Geliştiren: <a href="https://github.com/tarikthedev" target="_blank" rel="noopener noreferrer">Tarık Kocaçiftçi</a></span>
+            <span class="footer-sep">•</span>
+            <a href="/swagger" target="_blank" rel="noopener noreferrer">API Docs</a>
+            <span class="footer-sep">•</span>
+            <a href="https://github.com/tarikthedev/MarketDataAnalytics" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+    </footer>
 
     <script>
         const chartContainer = document.getElementById("chart");
@@ -561,13 +685,20 @@
         }
 
         async function loadHistoricalCandles(symbol, interval) {
+            const loadingEl = document.getElementById("chartLoading");
+            if (loadingEl) loadingEl.classList.remove("hidden");
+
             const url = `/api/market/candles?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&limit=5000`;
             try {
                 const response = await fetch(url);
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
                 const data = await response.json();
-                if (!Array.isArray(data) || data.length === 0) return false;
+                if (!Array.isArray(data) || data.length === 0) {
+                    setDisconnectedStatus();
+                    document.getElementById("statusText").innerText = "Veri Yok";
+                    return false;
+                }
 
                 data.sort((a, b) => Number(a.time) - Number(b.time));
 
@@ -583,12 +714,20 @@
                 currentCandle = { ...formattedData[formattedData.length - 1] };
                 updateOhlcLegend(currentCandle);
 
-                chart.timeScale().fitContent();
+                // TradingView gibi son ~180 mumu net gövdelerle göster (kullanıcı sola kaydırıp/uzaklaştırıp 5 yılın tamamını görebilir)
+                const visibleBars = Math.min(180, formattedData.length);
+                chart.timeScale().setVisibleLogicalRange({
+                    from: formattedData.length - visibleBars,
+                    to: formattedData.length + 6
+                });
                 return true;
             } catch (error) {
                 console.error("[HISTORY ERROR]", error);
+                setDisconnectedStatus();
                 document.getElementById("statusText").innerText = "Veri Yok";
                 return false;
+            } finally {
+                if (loadingEl) loadingEl.classList.add("hidden");
             }
         }
 
@@ -647,9 +786,17 @@
         async function startMarket() {
             currentInterval = document.getElementById("intervalSelect").value;
 
+            document.querySelectorAll(".tf-quick-btn").forEach(btn => {
+                btn.classList.toggle("active", btn.dataset.tf === currentInterval);
+            });
+
             if (socket) {
                 try { socket.close(); } catch { }
                 socket = null;
+            }
+            if (livePollingTimer) {
+                clearInterval(livePollingTimer);
+                livePollingTimer = null;
             }
 
             currentCandle = null;
@@ -657,12 +804,20 @@
             currentPrecision = 5;
             let minMove = 0.00001;
 
-            if (currentSymbol.includes("JPY")) {
+            if (currentSymbol.includes("JPY") || currentSymbol === "XAGUSD") {
                 currentPrecision = 3;
                 minMove = 0.001;
-            } else if (["BTCUSD", "US500", "USTECH", "R_100"].includes(currentSymbol)) {
+            } else if (["BTCUSD", "XAUUSD", "US500", "USTECH", "R_100"].includes(currentSymbol)) {
                 currentPrecision = 2;
                 minMove = 0.01;
+            }
+
+            const sourceTag = document.getElementById("sourceTag");
+            if (sourceTag) {
+                const isCmeFx = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "NZDUSD", "USDCAD", "USDCHF"].includes(currentSymbol);
+                sourceTag.innerText = currentSymbol === "BTCUSD"
+                    ? "Binance Live"
+                    : (isCmeFx ? "CME Futures OHLC" : "Market OHLC");
             }
 
             const isHTF = isHighTimeframe(currentInterval);
@@ -694,6 +849,13 @@
         }
 
         document.getElementById("intervalSelect").addEventListener("change", startMarket);
+
+        document.querySelectorAll(".tf-quick-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.getElementById("intervalSelect").value = btn.dataset.tf;
+                startMarket();
+            });
+        });
 
         document.getElementById("timezoneSelect").addEventListener("change", (e) => {
             currentTimezone = e.target.value;

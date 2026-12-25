@@ -1,10 +1,12 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sıkışma Analizi (Volatility Squeeze)</title>
-    <link rel="stylesheet" href="/css/navbar.css">
+    <link rel="stylesheet" href="/css/navbar.css?v=4">
+    <link rel="stylesheet" href="/css/info-hint.css?v=3">
+    <script src="/js/info-hint.js?v=3" defer></script>
     <style>
         * {
             box-sizing: border-box;
@@ -35,12 +37,14 @@
 
         .cards-container {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-            gap: 20px;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 18px;
             width: 100%;
-            padding: 0 20px 20px 20px;
+            padding: 0 20px 24px 20px;
             overflow-y: auto;
             flex: 1;
+            align-content: start;
+            align-items: start;
         }
 
         .filter-group {
@@ -80,16 +84,6 @@
             .search-input:focus {
                 border-color: #2962ff;
             }
-
-        .cards-container {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-            gap: 20px;
-            width: 100%;
-            padding: 0 20px 20px 20px;
-            overflow-y: auto;
-            flex: 1;
-        }
 
         .squeeze-card {
             background: #1e222d;
@@ -248,12 +242,30 @@
     </div>
 
     <div class="header-bar">
-        <div class="filter-group">
-            <button class="filter-btn active" data-filter="all">Tümü</button>
-            <button class="filter-btn" data-filter="squeezed">🔥 Sıkışanlar</button>
-            <button class="filter-btn" data-filter="Forex">Forex</button>
-            <button class="filter-btn" data-filter="Metals">Metaller</button>
-            <button class="filter-btn" data-filter="Crypto">Kripto</button>
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <div class="filter-group">
+                <button class="filter-btn active" data-filter="all">Tümü</button>
+                <button class="filter-btn" data-filter="squeezed">🔥 Sıkışanlar</button>
+                <button class="filter-btn" data-filter="Forex">Forex</button>
+                <button class="filter-btn" data-filter="Metals">Metaller</button>
+                <button class="filter-btn" data-filter="Crypto">Kripto</button>
+                <button class="filter-btn" data-filter="Indices">Endeks</button>
+            </div>
+            <div class="info-hint" tabindex="0">
+                <button type="button" class="info-hint-trigger" aria-label="Volatilite Sıkışması Nedir?">
+                    <span class="info-hint-icon">?</span>
+                    <span>Nedir?</span>
+                </button>
+                <div class="info-hint-popover">
+                    <h4>🎯 Volatilite Sıkışması (Squeeze) Nedir?</h4>
+                    <p>Piyasalar yüksek ve düşük volatilite döngüleri arasında hareket eder. Bu tarayıcı, fiyatın dar bir banda sıkışarak sert bir kırılıma (patlamaya) hazırlandığı pariteleri otomatik tespit eder.</p>
+                    <ul>
+                        <li><strong>% Oranı:</strong> Güncel Bollinger Band genişliğinin son 100 mumluk ortalamasına oranıdır. <strong>%50 ve altı</strong> aktif sıkışma sayılır.</li>
+                        <li><strong>⏳ Mum Süresi:</strong> Sıkışmanın kesintisiz kaç mumdur sürdüğünü gösterir; süre uzadıkça biriken enerji artar.</li>
+                        <li><strong>MTF (Çoklu Zaman Dilimi):</strong> 1W, 1D, 4H ve 1H grafiklerin aynı anda sıkıştığı piyasalar listenin en üstünde sıralanır.</li>
+                    </ul>
+                </div>
+            </div>
         </div>
         <input type="text" id="searchInput" class="search-input" placeholder="Parite ara (Örn: XAUUSD)...">
     </div>
@@ -261,6 +273,23 @@
     <div id="cardsContainer" class="cards-container">
         <p style="color: #787b86; padding: 20px;">Zaman dilimleri taranıyor, lütfen bekleyiniz...</p>
     </div>
+
+
+    <footer class="terminal-footer">
+        <div class="footer-disclaimer">
+            <span>⚠️</span>
+            <span><strong>Yasal Uyarı:</strong> Bu platformda sunulan grafik, veri ve analizler yalnızca bilgilendirme amaçlıdır; <strong>yatırım tavsiyesi değildir.</strong></span>
+        </div>
+        <div class="footer-meta">
+            <span>MarketData Analytics</span>
+            <span class="footer-sep">•</span>
+            <span>Geliştiren: <a href="https://github.com/tarikthedev" target="_blank" rel="noopener noreferrer">Tarık Kocaçiftçi</a></span>
+            <span class="footer-sep">•</span>
+            <a href="/swagger" target="_blank" rel="noopener noreferrer">API Docs</a>
+            <span class="footer-sep">•</span>
+            <a href="https://github.com/tarikthedev/MarketDataAnalytics" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+    </footer>
 
     <script>
         let allData = [];

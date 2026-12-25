@@ -1,4 +1,4 @@
-﻿@import url('https://fonts.bunny.net/css?family=jura:300,500,700');
+@import url('https://fonts.bunny.net/css?family=jura:300,500,700');
 
 :root {
     --nav-indicator-hover: rgba(0, 105, 168, 0.4);
@@ -25,15 +25,23 @@
     border: 1px solid var(--nav-lines);
     border-radius: var(--nav-border-radius);
     width: fit-content;
+    max-width: 100%;
     padding: var(--nav-padding);
     background-color: var(--nav-bg);
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    overflow-x: auto;
+    scrollbar-width: none;
 }
+
+    .nav-wrapper::-webkit-scrollbar {
+        display: none;
+    }
 
 nav.main-nav {
     display: flex;
     align-items: center;
     gap: 4px;
+    white-space: nowrap;
 }
 
     nav.main-nav > a {
@@ -46,6 +54,7 @@ nav.main-nav {
         font-weight: 500;
         border-radius: var(--nav-border-radius);
         transition: all 250ms ease;
+        flex-shrink: 0;
     }
 
         nav.main-nav > a:hover {
@@ -58,3 +67,74 @@ nav.main-nav {
             color: var(--nav-link-color-active);
             box-shadow: 0 0 12px rgba(41, 98, 255, 0.6);
         }
+
+@media (max-width: 768px) {
+    .nav-wrapper-container {
+        margin-bottom: 12px;
+    }
+
+    nav.main-nav > a {
+        padding: 0.45em 0.9em;
+        font-size: 0.85rem;
+    }
+}
+
+/* ============================================================
+   ORTAK KURUMSAL TERMINAL FOOTER (YASAL UYARI & GELİŞTİRİCİ)
+   ============================================================ */
+.terminal-footer {
+    flex-shrink: 0;
+    margin-top: 8px;
+    padding: 8px 16px 2px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: #787b86;
+    line-height: 1.4;
+}
+
+.terminal-footer .footer-disclaimer {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.terminal-footer .footer-disclaimer strong {
+    color: #b2b5be;
+    font-weight: 600;
+}
+
+.terminal-footer .footer-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+}
+
+.terminal-footer a {
+    color: #82b1ff;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.15s ease;
+}
+
+    .terminal-footer a:hover {
+        color: #ffffff;
+        text-decoration: underline;
+    }
+
+.terminal-footer .footer-sep {
+    color: #363c4e;
+}
+
+@media (max-width: 900px) {
+    .terminal-footer {
+        font-size: 10.5px;
+        padding: 6px 8px 2px 8px;
+        gap: 6px;
+    }
+}

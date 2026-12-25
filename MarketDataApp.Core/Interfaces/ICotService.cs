@@ -9,4 +9,8 @@ public interface ICotService
     Task<List<CotHistoryDto>> GetCotHistoryAsync(string currency);
 
     Task<List<BacktestResultDto>> RunBacktestAsync(int weeksToTest = 10);
+
+    Task<bool> CheckAndRefreshIfNewReportAsync(bool forceCheck = false);
+
+    CotStatusDto GetStatus();
 }

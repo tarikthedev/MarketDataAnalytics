@@ -1,9 +1,11 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="/css/navbar.css">
+    <link rel="stylesheet" href="/css/navbar.css?v=4">
+    <link rel="stylesheet" href="/css/info-hint.css?v=3">
+    <script src="/js/info-hint.js?v=3" defer></script>
     <!-- TradingView Lightweight Charts Sabit Sürüm -->
     <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
     <title>COT Kurumsal Analiz Paneli</title>
@@ -390,27 +392,18 @@
                 color: #fff;
             }
 
-        /* COT YÜKLENİYOR DURUMU */
-        .cot-loading-container {
+        /* COT YÜKLENİYOR OVERLAY — features grid'inin ÜSTÜNE kaplar */
+        #cotLoadingOverlay {
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            width: 100%;
             padding: 60px 20px;
-            background: rgba(30, 34, 45, 0.7);
-            border: 1px solid #363c4e;
-            border-radius: 12px;
             text-align: center;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
         }
 
-        /* Loading sırasında features flex'e döner */
-        .features.is-loading {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
+        #cotLoadingOverlay.hidden {
+            display: none;
         }
 
         .cot-spinner {
@@ -475,8 +468,25 @@
 
     <div class="header">
         <div>
-            <h2>COT Kurumsal Pozisyonları</h2>
-            <span>Commitment of Traders Raporu 6A / 12A / 24A / 48A Periyotluk Hareketler</span>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <h2 style="margin:0;">COT Kurumsal Pozisyonları</h2>
+                <div class="info-hint" tabindex="0">
+                    <button type="button" class="info-hint-trigger" aria-label="COT Analizi Nedir?">
+                        <span class="info-hint-icon">?</span>
+                        <span>Nedir?</span>
+                    </button>
+                    <div class="info-hint-popover">
+                        <h4>📊 COT (Commitment of Traders) Nedir?</h4>
+                        <p>ABD Emtia Vadeli İşlemler Komisyonu (CFTC) tarafından her hafta yayınlanan ve büyük bankalar, kurumlar ile fonların vadeli piyasalardaki net alım/satım pozisyonlarını gösteren resmi rapordur.</p>
+                        <ul>
+                            <li><strong>6A / 12A / 24A / 48A Skorları:</strong> Mevcut net pozisyonun son dönemin en düşük ve en yüksek değerlerine göre %0–%100 arasındaki konumudur.</li>
+                            <li><strong>Zaman Makinesi:</strong> Kaydırıcıyla geçmiş 52 haftaya dönerek kurumsal pozisyon değişimini adım adım inceleyebilirsiniz.</li>
+                            <li><strong>Otomatik Güncelleme:</strong> Rapor normalde Cuma akşamı yayınlanır; ABD resmi tatili nedeniyle Pazartesi/Salı gününe sarksa bile sistem CFTC'yi otomatik takip edip yeni raporu anında yükler.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <span>Commitment of Traders Raporu 6A / 12A / 24A / 48A Periyotluk Hareketler • <b id="cotSyncBadge" style="color:#82b1ff; font-weight:600;">Otomatik CFTC Takibi Aktif</b></span>
         </div>
 
         <div class="filter-group" style="margin-left: auto; background: rgba(41, 98, 255, 0.1); border-color: #2962ff;">
@@ -494,14 +504,15 @@
         </div>
     </div>
 
-    <div class="features is-loading" id="featuresContainer">
-        <div class="cot-loading-container">
-            <div class="cot-spinner"></div>
-            <div class="cot-loading-title">Kurumsal COT Verileri Yükleniyor...</div>
-            <div class="cot-loading-desc">Lütfen bekleyiniz, CFTC kurumsal pozisyonlanma ve piyasa verileri taranıyor.</div>
-            <div class="cot-loading-badge">⏳ Veriler getiriliyor, lütfen bekleyiniz...</div>
-        </div>
+    <!-- COT YÜKLENİYOR OVERLAY (grid dışında, her zaman görünür) -->
+    <div id="cotLoadingOverlay">
+        <div class="cot-spinner"></div>
+        <div class="cot-loading-title">Kurumsal COT Verileri Yükleniyor...</div>
+        <div class="cot-loading-desc">Lütfen bekleyiniz, CFTC kurumsal pozisyonlanma ve piyasa verileri taranıyor.</div>
+        <div class="cot-loading-badge">⏳ Veriler getiriliyor, lütfen bekleyiniz...</div>
     </div>
+
+    <div class="features" id="featuresContainer"></div>
 
     <!-- GRAFİK MODALI -->
     <div class="modal-overlay" id="chartModal">
@@ -530,6 +541,23 @@
             </div>
         </div>
     </div>
+
+
+    <footer class="terminal-footer">
+        <div class="footer-disclaimer">
+            <span>⚠️</span>
+            <span><strong>Yasal Uyarı:</strong> Bu platformda sunulan grafik, veri ve analizler yalnızca bilgilendirme amaçlıdır; <strong>yatırım tavsiyesi değildir.</strong></span>
+        </div>
+        <div class="footer-meta">
+            <span>MarketData Analytics</span>
+            <span class="footer-sep">•</span>
+            <span>Geliştiren: <a href="https://github.com/tarikthedev" target="_blank" rel="noopener noreferrer">Tarık Kocaçiftçi</a></span>
+            <span class="footer-sep">•</span>
+            <a href="/swagger" target="_blank" rel="noopener noreferrer">API Docs</a>
+            <span class="footer-sep">•</span>
+            <a href="https://github.com/tarikthedev/MarketDataAnalytics" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+    </footer>
 
     <script>
         // --- GENEL DEĞİŞKENLER ---
@@ -711,15 +739,12 @@
 
         async function initCotBoard() {
             const container = document.getElementById("featuresContainer");
-            container.classList.add("is-loading");
-            container.innerHTML = `
-                <div class="cot-loading-container">
-                    <div class="cot-spinner"></div>
-                    <div class="cot-loading-title">Kurumsal COT Verileri Yükleniyor...</div>
-                    <div class="cot-loading-desc">Lütfen bekleyiniz, ${currentWeeksAgo === 0 ? "güncel hafta" : currentWeeksAgo + " hafta önceki"} CFTC kurumsal pozisyonlanma verileri taranıyor.</div>
-                    <div class="cot-loading-badge">⏳ Veriler getiriliyor, lütfen bekleyiniz...</div>
-                </div>
-            `;
+            const overlay = document.getElementById("cotLoadingOverlay");
+
+            // Spinner overlay'i göster, kartları temizle
+            overlay.classList.remove("hidden");
+            container.innerHTML = "";
+
             try {
                 const res = await fetch(`/api/cot/overview?weeksAgo=${currentWeeksAgo}`);
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -732,19 +757,34 @@
                         ? `Güncel (${reportDateStr})`
                         : `${currentWeeksAgo} Hf Önce (${reportDateStr})`;
                 }
-                container.classList.remove("is-loading");
+
+                // Spinner'ı gizle, kartları çiz
+                overlay.classList.add("hidden");
                 renderCards();
+                loadCotSyncStatus();
             } catch (err) {
-                container.classList.remove("is-loading");
+                overlay.classList.add("hidden");
                 container.innerHTML = `
-                    <div class="cot-loading-container" style="border-color: rgba(239, 83, 80, 0.4);">
+                    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;text-align:center;">
                         <div style="font-size: 40px; margin-bottom: 12px;">⚠️</div>
-                        <div class="cot-loading-title" style="color: #ef5350;">Veriler Yüklenirken Bir Hata Oluştu</div>
-                        <div class="cot-loading-desc">${err.message}</div>
-                        <button onclick="initCotBoard()" style="margin-top: 15px; background: #2962ff; color: #fff; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: 600;">Tekrar Dene</button>
+                        <div style="font-size:20px;font-weight:700;color:#ef5350;margin-bottom:10px;">Veriler Yüklenirken Bir Hata Oluştu</div>
+                        <div style="font-size:14px;color:#9aa0a6;max-width:480px;margin-bottom:18px;">${err.message}</div>
+                        <button onclick="initCotBoard()" style="background:#2962ff;color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-weight:600;">Tekrar Dene</button>
                     </div>
                 `;
             }
+        }
+
+        async function loadCotSyncStatus() {
+            const badge = document.getElementById('cotSyncBadge');
+            if (!badge) return;
+            try {
+                const res = await fetch('/api/cot/status');
+                if (!res.ok) return;
+                const st = await res.json();
+                const cadence = st.refreshCadence || st.RefreshCadence || 'Otomatik Takip Aktif';
+                badge.innerText = `🔄 ${cadence}`;
+            } catch { }
         }
 
         function setupPointerGlow() {

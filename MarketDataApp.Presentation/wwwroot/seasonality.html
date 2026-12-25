@@ -1,10 +1,12 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mevsimsellik & Kesişim Analizi</title>
-    <link rel="stylesheet" href="/css/navbar.css">
+    <link rel="stylesheet" href="/css/navbar.css?v=4">
+    <link rel="stylesheet" href="/css/info-hint.css?v=3">
+    <script src="/js/info-hint.js?v=3" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         * {
@@ -348,6 +350,22 @@
             </div>
         </div>
 
+        <div class="info-hint" tabindex="0">
+            <button type="button" class="info-hint-trigger" aria-label="Mevsimsellik Analizi Nedir?">
+                <span class="info-hint-icon">?</span>
+                <span>Nedir?</span>
+            </button>
+            <div class="info-hint-popover">
+                <h4>📆 Mevsimsellik (Seasonality) Nedir?</h4>
+                <p>Bir finansal varlığın son <strong>5, 10 ve 20 yılda</strong> yılın aynı dönemlerinde ortalama nasıl performans gösterdiğini (% YTD getiri) gösteren istatistiksel döngü analizidir.</p>
+                <ul>
+                    <li><strong>Renkli Bölgeler (Kesişim):</strong> Seçilen tüm yılların aynı anda yükseliş (yeşil) veya düşüş (kırmızı) eğiliminde olduğu yüksek olasılıklı tarih aralıklarını vurgular.</li>
+                    <li><strong>Kesikli Dikey Çizgi:</strong> Yıl içinde bugün bulunduğumuz tarihi gösterir; sağ panelde o an aktif bir mevsimsel bölgede olup olmadığımız bildirilir.</li>
+                    <li><strong>Kullanım:</strong> Tek başına al/sat sinyali değildir; COT ve teknik analizle birleştirildiğinde güçlü bir yön teyidi sunar.</li>
+                </ul>
+            </div>
+        </div>
+
         <div class="timeframe-selectors">
             <span style="color:#787b86; font-size: 12px; margin-right:15px; text-transform:uppercase; letter-spacing:1px;">Kesişim:</span>
             <label class="tf-cb"><input type="checkbox" class="tf-checkbox" value="fiveYear"> 5 Yıl</label>
@@ -362,6 +380,7 @@
                 <span class="slider"></span>
             </label>
         </div>
+
     </div>
 
     <div class="content-grid">
@@ -384,6 +403,23 @@
             </div>
         </div>
     </div>
+
+
+    <footer class="terminal-footer">
+        <div class="footer-disclaimer">
+            <span>⚠️</span>
+            <span><strong>Yasal Uyarı:</strong> Bu platformda sunulan grafik, veri ve analizler yalnızca bilgilendirme amaçlıdır; <strong>yatırım tavsiyesi değildir.</strong></span>
+        </div>
+        <div class="footer-meta">
+            <span>MarketData Analytics</span>
+            <span class="footer-sep">•</span>
+            <span>Geliştiren: <a href="https://github.com/tarikthedev" target="_blank" rel="noopener noreferrer">Tarık Kocaçiftçi</a></span>
+            <span class="footer-sep">•</span>
+            <a href="/swagger" target="_blank" rel="noopener noreferrer">API Docs</a>
+            <span class="footer-sep">•</span>
+            <a href="https://github.com/tarikthedev/MarketDataAnalytics" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+    </footer>
 
     <script>
         let chartInstance = null;
@@ -509,7 +545,20 @@
                 const checkedCount = document.querySelectorAll('.tf-checkbox:checked').length;
                 if (checkedCount < 2) {
                     this.checked = true;
-                    alert("Kesişim hesaplanabilmesi için en az 2 periyot seçmelisiniz!");
+                    const banner = document.getElementById("currentStatusBanner");
+                    if (banner) {
+                        const prevHtml = banner.innerHTML;
+                        const prevBg = banner.style.background;
+                        const prevColor = banner.style.color;
+                        banner.style.background = "rgba(255, 152, 0, 0.15)";
+                        banner.style.color = "#ff9800";
+                        banner.innerHTML = "⚠️ Kesişim hesabı için en az 2 periyot seçili olmalıdır.";
+                        setTimeout(() => {
+                            banner.style.background = prevBg;
+                            banner.style.color = prevColor;
+                            banner.innerHTML = prevHtml;
+                        }, 2500);
+                    }
                     return;
                 }
                 if (seasonalDataCache) updateView();
@@ -610,145 +659,258 @@
             renderConfluences(confluences);
         }
 
+        function smoothSeries(values, radius = 4) {
+            const n = values.length;
+            const out = new Array(n);
+            for (let i = 0; i < n; i++) {
+                let weightedSum = 0;
+                let weightTotal = 0;
+                const lo = Math.max(0, i - radius);
+                const hi = Math.min(n - 1, i + radius);
+                for (let j = lo; j <= hi; j++) {
+                    const w = (radius + 1) - Math.abs(j - i);
+                    weightedSum += values[j] * w;
+                    weightTotal += w;
+                }
+                out[i] = weightedSum / weightTotal;
+            }
+            return out;
+        }
+
+        function computeZigZagDirections(smoothed) {
+            const n = smoothed.length;
+            const dirs = new Array(n).fill(0);
+            if (n < 10) return dirs;
+
+            let minV = Infinity, maxV = -Infinity;
+            for (let i = 0; i < n; i++) {
+                if (smoothed[i] < minV) minV = smoothed[i];
+                if (smoothed[i] > maxV) maxV = smoothed[i];
+            }
+            const totalRange = maxV - minV;
+            if (totalRange < 0.05) return dirs;
+
+            // Asset volatilitesine uyarlanan dinamik dönüş eşiği (gürültüyü eler, ana trendleri korur)
+            const reversal = Math.max(0.22, totalRange * 0.14);
+
+            // Başlangıç yönünü ilk anlamlı harekete göre belirle
+            let trend = 0;
+            let lowVal = smoothed[0], lowIdx = 0;
+            let highVal = smoothed[0], highIdx = 0;
+            let startIdx = 0;
+
+            for (let i = 1; i < n; i++) {
+                const v = smoothed[i];
+                if (v < lowVal) { lowVal = v; lowIdx = i; }
+                if (v > highVal) { highVal = v; highIdx = i; }
+
+                if (v - lowVal >= reversal) {
+                    trend = 1;
+                    // Başlangıçtan dibe kadar düşüş varsa işaretle
+                    for (let k = 0; k < lowIdx; k++) dirs[k] = -1;
+                    startIdx = lowIdx;
+                    highVal = v; highIdx = i;
+                    break;
+                }
+                if (highVal - v >= reversal) {
+                    trend = -1;
+                    for (let k = 0; k < highIdx; k++) dirs[k] = 1;
+                    startIdx = highIdx;
+                    lowVal = v; lowIdx = i;
+                    break;
+                }
+            }
+
+            if (trend === 0) return dirs;
+
+            let pivotIdx = trend === 1 ? highIdx : lowIdx;
+            let pivotVal = trend === 1 ? highVal : lowVal;
+
+            for (let i = pivotIdx + 1; i < n; i++) {
+                const v = smoothed[i];
+                if (trend === 1) {
+                    if (v >= pivotVal) {
+                        pivotVal = v;
+                        pivotIdx = i;
+                    } else if (pivotVal - v >= reversal) {
+                        for (let k = startIdx; k <= pivotIdx; k++) dirs[k] = 1;
+                        trend = -1;
+                        startIdx = pivotIdx;
+                        pivotIdx = i;
+                        pivotVal = v;
+                    }
+                } else {
+                    if (v <= pivotVal) {
+                        pivotVal = v;
+                        pivotIdx = i;
+                    } else if (v - pivotVal >= reversal) {
+                        for (let k = startIdx; k <= pivotIdx; k++) dirs[k] = -1;
+                        trend = 1;
+                        startIdx = pivotIdx;
+                        pivotIdx = i;
+                        pivotVal = v;
+                    }
+                }
+            }
+
+            // Yıl sonuna kadar süren son aktif salınımı kapat (ör. Kasım-Aralık rallisi)
+            for (let k = startIdx; k <= pivotIdx; k++) dirs[k] = trend;
+            // Son pivottan yıl sonuna kalan kısım aynı yönde devam ediyorsa veya küçük düzeltmeyse koru
+            if (pivotIdx < n - 1) {
+                const tailMove = smoothed[n - 1] - smoothed[pivotIdx];
+                if (trend * tailMove >= -reversal * 0.45) {
+                    for (let k = pivotIdx; k < n; k++) dirs[k] = trend;
+                }
+            }
+
+            return dirs;
+        }
+
+        function computeLinearCorrelation(values, startIdx, endIdx) {
+            const len = endIdx - startIdx + 1;
+            if (len < 3) return 0;
+            const meanX = (len - 1) / 2;
+            let sumY = 0;
+            for (let i = startIdx; i <= endIdx; i++) sumY += values[i];
+            const meanY = sumY / len;
+
+            let num = 0, denX = 0, denY = 0;
+            for (let k = 0; k < len; k++) {
+                const dx = k - meanX;
+                const dy = values[startIdx + k] - meanY;
+                num += dx * dy;
+                denX += dx * dx;
+                denY += dy * dy;
+            }
+            const den = Math.sqrt(denX * denY);
+            return den > 0 ? num / den : 0;
+        }
+
+        function computeMaxAdverseExcursion(values, startIdx, endIdx, dir) {
+            let extreme = values[startIdx];
+            let maxAdverse = 0;
+            for (let i = startIdx + 1; i <= endIdx; i++) {
+                const v = values[i];
+                if (dir === 1) {
+                    if (v > extreme) extreme = v;
+                    const dd = extreme - v;
+                    if (dd > maxAdverse) maxAdverse = dd;
+                } else {
+                    if (v < extreme) extreme = v;
+                    const ru = v - extreme;
+                    if (ru > maxAdverse) maxAdverse = ru;
+                }
+            }
+            return maxAdverse;
+        }
+
         function calculateSmartDateRanges(selectedTfs, dataMap, keys) {
             const N = keys.length;
-            const minDays = 8;
-            const minPct = 0.8;
+            if (N < 20 || selectedTfs.length === 0) return [];
 
-            const tfStates = {};
+            const rawSeries = {};
+            const seriesRange = {};
+            const tfDirs = {};
 
             selectedTfs.forEach(tf => {
-                const rawData = keys.map(k => dataMap[tf][k]);
-                const states = new Array(N).fill(0);
+                const raw = keys.map(k => Number(dataMap[tf][k] ?? 0));
+                rawSeries[tf] = raw;
 
-                if (N >= 15) {
-                    const smoothed = new Array(N).fill(0);
-                    const half = 3;
-                    for (let i = 0; i < N; i++) {
-                        let sum = 0;
-                        let count = 0;
-                        for (let j = Math.max(0, i - half); j <= Math.min(N - 1, i + half); j++) {
-                            sum += rawData[j];
-                            count++;
-                        }
-                        smoothed[i] = sum / count;
-                    }
-
-                    let currentTrend = smoothed[1] > smoothed[0] ? 1 : -1;
-                    let startIdx = 0;
-
-                    for (let i = 1; i < N; i++) {
-                        let diff = smoothed[i] - smoothed[i - 1];
-                        let trend = currentTrend;
-                        if (diff > 0) trend = 1;
-                        else if (diff < 0) trend = -1;
-
-                        if (trend !== currentTrend) {
-                            let peakIdx = i - 1;
-                            let duration = peakIdx - startIdx;
-                            let baseVal = Math.max(Math.abs(rawData[startIdx]), 0.0001);
-                            let movePct = (rawData[peakIdx] - rawData[startIdx]) / baseVal * 100;
-                            let isLargeEnough = (currentTrend === 1 && movePct >= minPct) || (currentTrend === -1 && movePct <= -minPct);
-
-                            if (duration >= minDays && isLargeEnough) {
-                                for (let j = startIdx; j <= peakIdx; j++) {
-                                    states[j] = currentTrend;
-                                }
-                            }
-                            currentTrend = trend;
-                            startIdx = peakIdx;
-                        }
-                    }
-
-                    let peakIdx = N - 1;
-                    let duration = peakIdx - startIdx;
-                    let baseVal = Math.max(Math.abs(rawData[startIdx]), 0.0001);
-                    let movePct = (rawData[peakIdx] - rawData[startIdx]) / baseVal * 100;
-                    let isLargeEnough = (currentTrend === 1 && movePct >= minPct) || (currentTrend === -1 && movePct <= -minPct);
-                    if (duration >= minDays && isLargeEnough) {
-                        for (let j = startIdx; j <= peakIdx; j++) {
-                            states[j] = currentTrend;
-                        }
-                    }
+                let minV = Infinity, maxV = -Infinity;
+                for (let i = 0; i < N; i++) {
+                    if (raw[i] < minV) minV = raw[i];
+                    if (raw[i] > maxV) maxV = raw[i];
                 }
-                tfStates[tf] = states;
+                seriesRange[tf] = Math.max(0.01, maxV - minV);
+
+                const smoothed = smoothSeries(raw, 4);
+                tfDirs[tf] = computeZigZagDirections(smoothed);
             });
 
-            // 1. Adım: Çoklu vade oylaması
-            const combinedStates = new Array(N).fill(0);
+            // 1. Adım: Seçili TÜM vadelerin aynı salınım yönünde kesiştiği günleri bul
+            const combined = new Array(N).fill(0);
             for (let i = 0; i < N; i++) {
-                let upVotes = 0;
-                let downVotes = 0;
-                let countedLines = selectedTfs.length;
-
-                selectedTfs.forEach(tf => {
-                    if (tfStates[tf][i] === 1) upVotes++;
-                    else if (tfStates[tf][i] === -1) downVotes++;
-                });
-
-                if (countedLines > 0) {
-                    if (upVotes === countedLines) combinedStates[i] = 1;
-                    else if (downVotes === countedLines) combinedStates[i] = -1;
-                }
-            }
-
-            // 2. Adım: Ham segmentleri çıkar
-            let rawSegments = [];
-            let currentBoxState = 0;
-            let boxStart = 0;
-
-            for (let i = 0; i < N; i++) {
-                if (combinedStates[i] !== currentBoxState) {
-                    if (currentBoxState !== 0) {
-                        rawSegments.push({
-                            startKey: keys[boxStart],
-                            endKey: keys[i - 1],
-                            startIndex: boxStart,
-                            endIndex: i - 1,
-                            bias: currentBoxState === 1 ? "Bullish" : "Bearish"
-                        });
-                    }
-                    currentBoxState = combinedStates[i];
-                    boxStart = i;
-                }
-            }
-            if (currentBoxState !== 0) {
-                rawSegments.push({
-                    startKey: keys[boxStart],
-                    endKey: keys[N - 1],
-                    startIndex: boxStart,
-                    endIndex: N - 1,
-                    bias: currentBoxState === 1 ? "Bullish" : "Bearish"
-                });
-            }
-
-            // 3. Adım: GAP BRIDGING (Küçük boşlukları köprüleyip kutuları birleştirme)
-            let mergedSegments = [];
-            for (let seg of rawSegments) {
-                if (mergedSegments.length === 0) {
-                    mergedSegments.push(seg);
-                } else {
-                    let lastSeg = mergedSegments[mergedSegments.length - 1];
-                    let gap = seg.startIndex - lastSeg.endIndex;
-
-                    // Aynı yöndeyse ve aradaki kopukluk 12 günden azsa arayı birleştir
-                    if (lastSeg.bias === seg.bias && gap <= 12) {
-                        lastSeg.endIndex = seg.endIndex;
-                        lastSeg.endKey = seg.endKey;
-                    } else {
-                        mergedSegments.push(seg);
+                let firstDir = tfDirs[selectedTfs[0]][i];
+                if (firstDir === 0) continue;
+                let allAgree = true;
+                for (let t = 1; t < selectedTfs.length; t++) {
+                    if (tfDirs[selectedTfs[t]][i] !== firstDir) {
+                        allAgree = false;
+                        break;
                     }
                 }
+                if (allAgree) combined[i] = firstDir;
             }
 
-            // 4. Adım: Final filtreleme
-            let finalConfluences = [];
-            for (let seg of mergedSegments) {
-                let duration = seg.endIndex - seg.startIndex;
-                if (duration >= 10) {
-                    let detailsArr = selectedTfs.map(tf => `${configMap[tf].short}`);
-                    seg.details = detailsArr.join(", ");
-                    finalConfluences.push(seg);
+            // 2. Adım: Kesintisiz kesişim segmentlerini çıkar (ters düşüşlerin üzerinden ASLA köprüleme yapılmaz)
+            const rawSegments = [];
+            let curDir = 0;
+            let segStart = 0;
+            for (let i = 0; i < N; i++) {
+                if (combined[i] !== curDir) {
+                    if (curDir !== 0) {
+                        rawSegments.push({ startIndex: segStart, endIndex: i - 1, dir: curDir });
+                    }
+                    curDir = combined[i];
+                    segStart = i;
+                }
+            }
+            if (curDir !== 0) {
+                rawSegments.push({ startIndex: segStart, endIndex: N - 1, dir: curDir });
+            }
+
+            // 3. Adım: Her adayı HAM veri üzerinde katı istatistiksel doğrulamadan geçir
+            // - Minimum süre >= 10 gün
+            // - Her vade gerçekten hedef yönde anlamlı net yüzde puanı üretmiş olmalı (raw[end] - raw[start])
+            // - Doğrusal trend korelasyonu (Pearson r) her vadede >= 0.55 olmalı (içinde sert ters kırılım olan kutuları eler)
+            // - Maksimum ters çekilme (MAE), net getirinin %90'ını aşmamalı
+            const finalConfluences = [];
+            for (const seg of rawSegments) {
+                const duration = seg.endIndex - seg.startIndex;
+                if (duration < 10) continue;
+
+                let isValid = true;
+                let corrSum = 0;
+                const moveParts = [];
+
+                for (const tf of selectedTfs) {
+                    const raw = rawSeries[tf];
+                    const netMove = raw[seg.endIndex] - raw[seg.startIndex];
+                    const minRequiredMove = Math.max(0.25, seriesRange[tf] * 0.11);
+
+                    if (seg.dir * netMove < minRequiredMove) {
+                        isValid = false;
+                        break;
+                    }
+
+                    const corr = computeLinearCorrelation(raw, seg.startIndex, seg.endIndex);
+                    if (seg.dir * corr < 0.55) {
+                        isValid = false;
+                        break;
+                    }
+
+                    const mae = computeMaxAdverseExcursion(raw, seg.startIndex, seg.endIndex, seg.dir);
+                    if (mae > Math.abs(netMove) * 0.90) {
+                        isValid = false;
+                        break;
+                    }
+
+                    corrSum += Math.abs(corr);
+                    const sign = netMove >= 0 ? "+" : "";
+                    moveParts.push(`${configMap[tf].short}: ${sign}${netMove.toFixed(2)}%`);
+                }
+
+                if (isValid) {
+                    const avgConsistency = Math.round((corrSum / selectedTfs.length) * 100);
+                    finalConfluences.push({
+                        startKey: keys[seg.startIndex],
+                        endKey: keys[seg.endIndex],
+                        startIndex: seg.startIndex,
+                        endIndex: seg.endIndex,
+                        bias: seg.dir === 1 ? "Bullish" : "Bearish",
+                        details: moveParts.join("  •  "),
+                        consistency: avgConsistency
+                    });
                 }
             }
 
@@ -798,10 +960,12 @@
 
                 const dateText = `${formatTurkishDate(conf.startKey)} - ${formatTurkishDate(conf.endKey)}`;
 
+                const colorHex = conf.bias === "Bullish" ? "#26a69a" : "#ef5350";
                 list.innerHTML += `
                         <div class="conf-item ${colorClass}">
                             <strong>${icon} ${dateText} (${turkceBias})</strong>
-                            <span>Net Değişimler:<br>${conf.details}</span>
+                            <span style="color:${colorHex}; font-weight:600; margin-bottom:2px;">${conf.details}</span>
+                            <span style="font-size:11px; color:#787b86;">Trend Tutarlılığı: %${conf.consistency || 0}</span>
                         </div>`;
             });
         }

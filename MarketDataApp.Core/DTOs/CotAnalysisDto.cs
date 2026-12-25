@@ -21,3 +21,12 @@ public class CotPeriodMetrics
     public double IndexScore { get; set; }
     public string Bias { get; set; } = string.Empty;
 }
+
+public class CotStatusDto
+{
+    public DateTime? LatestReportDate { get; set; }
+    public DateTime? LastCheckedUtc { get; set; }
+    public bool IsReleaseOrHolidayWindow { get; set; }
+    public int CacheVersion { get; set; }
+    public string RefreshCadence { get; set; } = string.Empty;
+}

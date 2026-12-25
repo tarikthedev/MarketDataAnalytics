@@ -3,6 +3,32 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace MarketDataApp.Business.Services;
 
+public class SeasonalitySeriesData
+{
+    public Dictionary<string, double> FiveYear { get; set; } = new();
+    public Dictionary<string, double> TenYear { get; set; } = new();
+    public Dictionary<string, double> TwentyYear { get; set; } = new();
+}
+
+public class SeasonalityResultDto
+{
+    public string Symbol { get; set; } = string.Empty;
+    public SeasonalitySeriesData Data { get; set; } = new();
+}
+
+public class SeasonalRegimeSnapshot
+{
+    public bool HasData { get; set; }
+    public double FiveYearMovePct { get; set; }
+    public double TenYearMovePct { get; set; }
+    public double TwentyYearMovePct { get; set; }
+    public string Regime { get; set; } = "Veri Yok";
+    public string BiasDirection { get; set; } = "Neutral"; // Bullish | Bearish | Neutral
+    public double ScoreContribution { get; set; } // -1.0 to +1.0
+    public string WindowLabel { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+}
+
 public class SeasonalityService
 {
     private readonly HttpClient _httpClient;
@@ -17,27 +43,31 @@ public class SeasonalityService
 
     public async Task<object> GetSeasonalityAsync(string symbol)
     {
-        return await _cache.GetOrCreateAsync($"SEASONALITY_{symbol}", async entry =>
+        return await GetTypedSeasonalityAsync(symbol);
+    }
+
+    public async Task<SeasonalityResultDto> GetTypedSeasonalityAsync(string symbol)
+    {
+        string sym = symbol.ToUpperInvariant();
+        return await _cache.GetOrCreateAsync($"SEASONALITY_TYPED_{sym}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12);
 
-            // Yahoo Finance Sembol Eşleştirmesi
-            string yahooSymbol = symbol switch
+            string yahooSymbol = sym switch
             {
                 "EURUSD" => "EURUSD=X",
                 "GBPUSD" => "GBPUSD=X",
                 "USDJPY" => "JPY=X",
                 "AUDUSD" => "AUDUSD=X",
                 "NZDUSD" => "NZDUSD=X",
-                "XAUUSD" => "GC=F", // Altın Vadeli
-                "XAGUSD" => "SI=F", // Gümüş Vadeli
+                "XAUUSD" => "GC=F",
+                "XAGUSD" => "SI=F",
                 "BTCUSD" => "BTC-USD",
-                "US500" => "^GSPC", // S&P 500
-                "USTECH" => "^IXIC", // Nasdaq
-                _ => $"{symbol}=X"
+                "US500" => "^GSPC",
+                "USTECH" => "^IXIC",
+                _ => $"{sym}=X"
             };
 
-            // Yahoo'dan son 20 yılın Günlük verisini çekiyoruz
             string url = $"https://query1.finance.yahoo.com/v8/finance/chart/{yahooSymbol}?interval=1d&range=20y";
             var response = await _httpClient.GetStringAsync(url);
 
@@ -45,14 +75,11 @@ public class SeasonalityService
             var result = doc.RootElement.GetProperty("chart").GetProperty("result")[0];
 
             var timestamps = result.GetProperty("timestamp").EnumerateArray().Select(x => x.GetInt64()).ToList();
-
-            // DÜZELTİLEN KISIM: Verileri direkt double yapmadan önce ham (Element) olarak alıyoruz
             var closesElements = result.GetProperty("indicators").GetProperty("quote")[0].GetProperty("close").EnumerateArray().ToList();
 
             var dailyData = new List<(DateTime Date, double Close)>();
             for (int i = 0; i < timestamps.Count; i++)
             {
-                // YENİ NULL KONTROLÜ: Eğer o gün piyasa tatilse veya Yahoo null gönderdiyse pas geç.
                 if (closesElements[i].ValueKind == JsonValueKind.Number)
                 {
                     double closePrice = closesElements[i].GetDouble();
@@ -64,21 +91,150 @@ public class SeasonalityService
                 }
             }
 
-            // Yıllara göre grupla
             var groupedByYear = dailyData.GroupBy(x => x.Date.Year).ToDictionary(g => g.Key, g => g.ToList());
             int currentYear = DateTime.UtcNow.Year;
 
-            // 5, 10 ve 20 yıllık ortalama YTD (Year-To-Date) getirilerini hesapla
             var avg5Y = CalculateSeasonalAverage(groupedByYear, currentYear, 5);
             var avg10Y = CalculateSeasonalAverage(groupedByYear, currentYear, 10);
             var avg20Y = CalculateSeasonalAverage(groupedByYear, currentYear, 20);
 
-            return new
+            return new SeasonalityResultDto
             {
-                Symbol = symbol,
-                Data = new { FiveYear = avg5Y, TenYear = avg10Y, TwentyYear = avg20Y }
+                Symbol = sym,
+                Data = new SeasonalitySeriesData
+                {
+                    FiveYear = avg5Y,
+                    TenYear = avg10Y,
+                    TwentyYear = avg20Y
+                }
             };
-        });
+        }) ?? new SeasonalityResultDto { Symbol = sym };
+    }
+
+    /// <summary>
+    /// Bugünün tarihini merkeze alan aktif 21 günlük mevsimsel pencereyi (son 7 gün + gelecek 14 gün)
+    /// 5Y, 10Y ve 20Y serileri üzerinden analiz eder.
+    /// </summary>
+    public async Task<SeasonalRegimeSnapshot> GetCurrentSeasonalRegimeAsync(string symbol)
+    {
+        try
+        {
+            var payload = await GetTypedSeasonalityAsync(symbol);
+            var d10 = payload.Data.TenYear;
+            var d20 = payload.Data.TwentyYear;
+            var d5 = payload.Data.FiveYear;
+
+            if (d10.Count < 30 || d20.Count < 30)
+            {
+                return new SeasonalRegimeSnapshot { HasData = false, Summary = "Yeterli mevsimsellik verisi bulunamadı." };
+            }
+
+            DateTime today = DateTime.UtcNow.Date;
+            DateTime startDate = today.AddDays(-7);
+            DateTime endDate = today.AddDays(14);
+
+            // Yıl sonu geçişinde (ör. 25 Ara -> 8 Oca) YTD baz sıfırlamasını doğru ölçmek için
+            // aynı yıl içine düşen en geniş pencereyi kullan
+            if (endDate.Year != today.Year)
+            {
+                startDate = new DateTime(today.Year, 12, 1);
+                endDate = new DateTime(today.Year, 12, 31);
+            }
+            else if (startDate.Year != today.Year)
+            {
+                startDate = new DateTime(today.Year, 1, 2);
+                endDate = today.AddDays(18);
+            }
+
+            double move5 = MeasureSeriesDelta(d5, startDate, endDate);
+            double move10 = MeasureSeriesDelta(d10, startDate, endDate);
+            double move20 = MeasureSeriesDelta(d20, startDate, endDate);
+
+            string windowLabel = $"{startDate:dd MMM} – {endDate:dd MMM}";
+            bool bothUp = move10 > 0.25 && move20 > 0.25;
+            bool bothDown = move10 < -0.25 && move20 < -0.25;
+            bool strongUp = move10 > 0.60 && move20 > 0.50;
+            bool strongDown = move10 < -0.60 && move20 < -0.50;
+
+            string regime;
+            string biasDir;
+            double score;
+
+            if (strongUp)
+            {
+                regime = "Güçlü Mevsimsel Yükseliş";
+                biasDir = "Bullish";
+                score = 1.0;
+            }
+            else if (bothUp)
+            {
+                regime = "Mevsimsel Yükseliş Eğilimi";
+                biasDir = "Bullish";
+                score = 0.65;
+            }
+            else if (strongDown)
+            {
+                regime = "Güçlü Mevsimsel Düşüş";
+                biasDir = "Bearish";
+                score = -1.0;
+            }
+            else if (bothDown)
+            {
+                regime = "Mevsimsel Düşüş Eğilimi";
+                biasDir = "Bearish";
+                score = -0.65;
+            }
+            else
+            {
+                regime = "Nötr / Karışık Mevsimsellik";
+                biasDir = "Neutral";
+                score = 0.0;
+            }
+
+            string f10 = $"{(move10 >= 0 ? "+" : "")}{move10:F2}%";
+            string f20 = $"{(move20 >= 0 ? "+" : "")}{move20:F2}%";
+            string f5 = $"{(move5 >= 0 ? "+" : "")}{move5:F2}%";
+
+            string summary = $"{windowLabel} penceresinde tarihsel ortalamalar 10Y: {f10}, 20Y: {f20} (5Y: {f5}) yönündedir — {regime}.";
+
+            return new SeasonalRegimeSnapshot
+            {
+                HasData = true,
+                FiveYearMovePct = Math.Round(move5, 2),
+                TenYearMovePct = Math.Round(move10, 2),
+                TwentyYearMovePct = Math.Round(move20, 2),
+                Regime = regime,
+                BiasDirection = biasDir,
+                ScoreContribution = score,
+                WindowLabel = windowLabel,
+                Summary = summary
+            };
+        }
+        catch
+        {
+            return new SeasonalRegimeSnapshot { HasData = false, Summary = "Mevsimsellik verisi şu an okunamadı." };
+        }
+    }
+
+    private static double MeasureSeriesDelta(Dictionary<string, double> series, DateTime start, DateTime end)
+    {
+        if (series.Count == 0) return 0;
+        double? startVal = LookupClosestValue(series, start);
+        double? endVal = LookupClosestValue(series, end);
+        if (!startVal.HasValue || !endVal.HasValue) return 0;
+        return endVal.Value - startVal.Value;
+    }
+
+    private static double? LookupClosestValue(Dictionary<string, double> series, DateTime date)
+    {
+        for (int delta = 0; delta <= 4; delta++)
+        {
+            string k1 = date.AddDays(-delta).ToString("MM-dd");
+            if (series.TryGetValue(k1, out double v1)) return v1;
+            string k2 = date.AddDays(delta).ToString("MM-dd");
+            if (series.TryGetValue(k2, out double v2)) return v2;
+        }
+        return null;
     }
 
     private Dictionary<string, double> CalculateSeasonalAverage(Dictionary<int, List<(DateTime Date, double Close)>> yearlyData, int currentYear, int yearsBack)

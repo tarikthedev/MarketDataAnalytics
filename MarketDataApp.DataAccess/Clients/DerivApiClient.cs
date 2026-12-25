@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Headers;
+﻿using System.Globalization;
+using System.Net.Http.Headers;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -13,6 +14,8 @@ public class DerivApiClient : IMarketApiClient
     private const string LegacyWebSocketUrl = "wss://ws.binaryws.com/websockets/v3?app_id=1089";
 
     private static readonly HttpClient _httpClient = CreateConfiguredHttpClient();
+    private static DateTime _derivBlockedUntilUtc = DateTime.MinValue;
+    private static readonly object _derivLock = new();
 
     private static HttpClient CreateConfiguredHttpClient()
     {
@@ -24,23 +27,101 @@ public class DerivApiClient : IMarketApiClient
 
     public async Task<List<CandleStick>> FetchCandlesFromExchangeAsync(string symbol, string interval, int limit)
     {
-        // 1. Önce Deriv WebSocket üzerinden veri çekmeyi dene
+        string normalizedSymbol = symbol.ToUpperInvariant();
+
+        // 1. BTCUSD için ücretsiz, anahtarsız ve gerçek zamanlı Binance Public REST API kullan
+        if (normalizedSymbol == "BTCUSD")
+        {
+            var binanceCandles = await FetchCandlesFromBinanceAsync(normalizedSymbol, interval, limit);
+            if (binanceCandles.Count > 0)
+            {
+                return binanceCandles;
+            }
+        }
+
+        // 2. Deriv WebSocket erişilebilirse (ör. yurtdışı sunucular) doğrudan kurumsal FX akışını kullan
+        bool tryDeriv;
+        lock (_derivLock)
+        {
+            tryDeriv = DateTime.UtcNow >= _derivBlockedUntilUtc;
+        }
+
+        if (tryDeriv)
+        {
+            try
+            {
+                var derivCandles = await TryFetchFromDerivAsync(normalizedSymbol, interval, limit);
+                if (derivCandles != null && derivCandles.Count > 0)
+                {
+                    return derivCandles;
+                }
+            }
+            catch
+            {
+                // Deriv engelli veya erişilemez olduğunda 5 dakika boyunca tekrar 3sn bekleme yapma
+                lock (_derivLock)
+                {
+                    _derivBlockedUntilUtc = DateTime.UtcNow.AddMinutes(5);
+                }
+            }
+        }
+
+        // 3. Fallback: Yahoo Finance REST API + Bozuk FX Open=Close mum onarımı + gerçek 2h/4h/8h birleştirme
+        return await FetchCandlesFromYahooAsync(normalizedSymbol, interval, limit);
+    }
+
+    private async Task<List<CandleStick>> FetchCandlesFromBinanceAsync(string symbol, string interval, int limit)
+    {
+        string binanceInterval = MapToBinanceInterval(interval);
+        int fetchLimit = Math.Clamp(limit > 0 ? limit : 500, 1, 1000);
+        string url = $"https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval={binanceInterval}&limit={fetchLimit}";
+
         try
         {
-            var derivCandles = await TryFetchFromDerivAsync(symbol, interval, limit);
-            if (derivCandles != null && derivCandles.Count > 0)
+            var responseJson = await _httpClient.GetStringAsync(url);
+            using var document = JsonDocument.Parse(responseJson);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
             {
-                return derivCandles;
+                return new List<CandleStick>();
             }
+
+            var candles = new List<CandleStick>();
+            int granularity = GetGranularitySeconds(interval);
+
+            foreach (var item in document.RootElement.EnumerateArray())
+            {
+                if (item.GetArrayLength() < 6) continue;
+
+                long openTimeMs = item[0].GetInt64();
+                DateTime openTime = DateTimeOffset.FromUnixTimeMilliseconds(openTimeMs).UtcDateTime;
+
+                if (decimal.TryParse(item[1].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var open) &&
+                    decimal.TryParse(item[2].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var high) &&
+                    decimal.TryParse(item[3].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var low) &&
+                    decimal.TryParse(item[4].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var close) &&
+                    decimal.TryParse(item[5].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var volume))
+                {
+                    candles.Add(new CandleStick
+                    {
+                        Symbol = symbol,
+                        Interval = interval,
+                        OpenTime = openTime,
+                        CloseTime = openTime.AddSeconds(granularity),
+                        OpenPrice = open,
+                        HighPrice = high,
+                        LowPrice = low,
+                        ClosePrice = close,
+                        Volume = volume
+                    });
+                }
+            }
+
+            return candles.OrderBy(x => x.OpenTime).ToList();
         }
         catch
         {
-            // Deriv engelli veya erişilemez olduğunda sessizce alternatif sağlayıcıya (Yahoo Finance) geç
+            return new List<CandleStick>();
         }
-
-        // 2. Deriv erişilemezse (BTK/SPK engeli, Cloudflare 520, WebSocket timeout vb.),
-        // kurumsal Fallback olarak doğrudan güvenilir Yahoo Finance REST API'sinden canlı verileri al
-        return await FetchCandlesFromYahooAsync(symbol, interval, limit);
     }
 
     private async Task<List<CandleStick>> TryFetchFromDerivAsync(string symbol, string interval, int limit)
@@ -58,7 +139,7 @@ public class DerivApiClient : IMarketApiClient
         int granularity = GetGranularitySeconds(interval);
 
         using var socket = new ClientWebSocket();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
 
         string wsUrl = PrimaryWebSocketUrl;
         try
@@ -77,7 +158,7 @@ public class DerivApiClient : IMarketApiClient
             end = "latest",
             style = "candles",
             granularity = granularity,
-            count = limit,
+            count = Math.Clamp(limit, 1, 5000),
         };
 
         string json = JsonSerializer.Serialize(request);
@@ -128,8 +209,8 @@ public class DerivApiClient : IMarketApiClient
 
     private async Task<List<CandleStick>> FetchCandlesFromYahooAsync(string symbol, string interval, int limit)
     {
-        string yahooSymbol = MapToYahooSymbol(symbol);
-        var (yahooInterval, yahooRange) = MapToYahooIntervalAndRange(interval);
+        var (yahooSymbol, invertPrice) = MapToYahooSymbol(symbol);
+        var (yahooInterval, yahooRange, bucketSeconds) = MapToYahooIntervalAndRange(interval);
         int granularity = GetGranularitySeconds(interval);
 
         string url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooSymbol)}?interval={yahooInterval}&range={yahooRange}";
@@ -174,20 +255,62 @@ public class DerivApiClient : IMarketApiClient
                 long epoch = timestamps[i].GetInt64();
                 DateTime openTime = DateTimeOffset.FromUnixTimeSeconds(epoch).UtcDateTime;
 
+                decimal open = opens[i].GetDecimal();
+                decimal high = highs[i].GetDecimal();
+                decimal low = lows[i].GetDecimal();
+                decimal close = closes[i].GetDecimal();
+                decimal vol = (volumes.ValueKind == JsonValueKind.Array && volumes[i].ValueKind != JsonValueKind.Null)
+                    ? volumes[i].GetDecimal()
+                    : 0;
+
+                if (open <= 0 || high <= 0 || low <= 0 || close <= 0)
+                {
+                    continue;
+                }
+
+                // Ters kote edilen CME vadeli kontratlarını (6J=F, 6C=F, 6S=F)
+                // matematiksel olarak USDJPY / USDCAD / USDCHF formatına çevir:
+                // Open' = 1/Open, Close' = 1/Close, High' = 1/Low, Low' = 1/High
+                if (invertPrice)
+                {
+                    decimal invOpen = 1m / open;
+                    decimal invClose = 1m / close;
+                    decimal invHigh = 1m / low;
+                    decimal invLow = 1m / high;
+                    open = invOpen;
+                    close = invClose;
+                    high = invHigh;
+                    low = invLow;
+                }
+
+                // OHLC bütünlüğünü garanti et (high >= max(open, close), low <= min(open, close))
+                if (high < Math.Max(open, close)) high = Math.Max(open, close);
+                if (low > Math.Min(open, close)) low = Math.Min(open, close);
+
                 candles.Add(new CandleStick
                 {
                     Symbol = symbol,
                     Interval = interval,
                     OpenTime = openTime,
                     CloseTime = openTime.AddSeconds(granularity),
-                    OpenPrice = opens[i].GetDecimal(),
-                    HighPrice = highs[i].GetDecimal(),
-                    LowPrice = lows[i].GetDecimal(),
-                    ClosePrice = closes[i].GetDecimal(),
-                    Volume = (volumes.ValueKind == JsonValueKind.Array && volumes[i].ValueKind != JsonValueKind.Null)
-                        ? volumes[i].GetDecimal()
-                        : 0
+                    OpenPrice = open,
+                    HighPrice = high,
+                    LowPrice = low,
+                    ClosePrice = close,
+                    Volume = vol
                 });
+            }
+
+            candles = candles.OrderBy(x => x.OpenTime).ToList();
+
+            // Olası tekil bozuk flat mumları (ör. SI=F) güvenle onar
+            RepairFlatOpenCandles(candles);
+
+            // Yahoo Finance 2h / 4h / 8h gibi ara zaman dilimlerini doğrudan desteklemez (60m döner).
+            // Doğru mumları elde etmek için 60m verisini hedef zaman dilimine birleştir.
+            if (bucketSeconds > 0 && candles.Count > 0)
+            {
+                candles = AggregateCandles(candles, symbol, interval, bucketSeconds);
             }
 
             if (limit > 0 && candles.Count > limit)
@@ -195,7 +318,7 @@ public class DerivApiClient : IMarketApiClient
                 candles = candles.Skip(candles.Count - limit).ToList();
             }
 
-            return candles.OrderBy(x => x.OpenTime).ToList();
+            return candles;
         }
         catch
         {
@@ -203,40 +326,114 @@ public class DerivApiClient : IMarketApiClient
         }
     }
 
-    private static string MapToYahooSymbol(string symbol)
+    private static void RepairFlatOpenCandles(List<CandleStick> candles)
     {
-        return symbol.ToUpperInvariant() switch
+        for (int i = 1; i < candles.Count; i++)
         {
-            "BTCUSD" => "BTC-USD",
-            "US500" => "^GSPC",
-            "USTECH" => "^NDX",
-            "R_100" => "^GSPC",
-            "XAUUSD" => "GC=F",
-            "XAGUSD" => "SI=F",
-            var s => $"{s}=X"
-        };
+            var curr = candles[i];
+            if (curr.OpenPrice == curr.ClosePrice && curr.HighPrice > curr.LowPrice)
+            {
+                decimal prevClose = candles[i - 1].ClosePrice;
+                curr.OpenPrice = Math.Clamp(prevClose, curr.LowPrice, curr.HighPrice);
+            }
+        }
     }
 
-    private static (string Interval, string Range) MapToYahooIntervalAndRange(string interval)
+    private static List<CandleStick> AggregateCandles(List<CandleStick> source, string symbol, string interval, int bucketSeconds)
     {
-        if (interval == "1M") return ("1mo", "10y");
+        return source
+            .GroupBy(c =>
+            {
+                long epoch = new DateTimeOffset(DateTime.SpecifyKind(c.OpenTime, DateTimeKind.Utc)).ToUnixTimeSeconds();
+                return (epoch / bucketSeconds) * bucketSeconds;
+            })
+            .OrderBy(g => g.Key)
+            .Select(g =>
+            {
+                var ordered = g.OrderBy(c => c.OpenTime).ToList();
+                var openTime = DateTimeOffset.FromUnixTimeSeconds(g.Key).UtcDateTime;
+                return new CandleStick
+                {
+                    Symbol = symbol,
+                    Interval = interval,
+                    OpenTime = openTime,
+                    CloseTime = openTime.AddSeconds(bucketSeconds),
+                    OpenPrice = ordered.First().OpenPrice,
+                    HighPrice = ordered.Max(c => c.HighPrice),
+                    LowPrice = ordered.Min(c => c.LowPrice),
+                    ClosePrice = ordered.Last().ClosePrice,
+                    Volume = ordered.Sum(c => c.Volume)
+                };
+            })
+            .ToList();
+    }
+
+    private static string MapToBinanceInterval(string interval)
+    {
+        if (interval == "1M") return "1M";
 
         return interval.ToLowerInvariant() switch
         {
-            "1m" => ("1m", "1d"),
-            "2m" => ("2m", "30d"),
-            "3m" => ("5m", "60d"),
-            "5m" => ("5m", "60d"),
-            "10m" => ("15m", "60d"),
-            "15m" => ("15m", "60d"),
-            "30m" => ("30m", "60d"),
-            "1h" => ("60m", "730d"),
-            "2h" => ("60m", "730d"),
-            "4h" => ("60m", "730d"),
-            "8h" => ("60m", "730d"),
-            "1d" => ("1d", "5y"),
-            "1w" => ("1wk", "10y"),
-            _ => ("1d", "2y")
+            "1m" => "1m",
+            "2m" => "1m",
+            "3m" => "3m",
+            "5m" => "5m",
+            "10m" => "5m",
+            "15m" => "15m",
+            "30m" => "30m",
+            "1h" => "1h",
+            "2h" => "2h",
+            "4h" => "4h",
+            "8h" => "8h",
+            "1d" => "1d",
+            "1w" => "1w",
+            _ => "1d"
+        };
+    }
+
+    private static (string Symbol, bool Invert) MapToYahooSymbol(string symbol)
+    {
+        // Spot FX Yahoo (=X) verilerinde Open≈Close (ort. %2.8 gövde!) hatası olduğu için
+        // gerçek kurumsal OHLC sağlayan CME FX Vadeli kontratları (ort. %48-%53 gövde) kullanılır.
+        return symbol.ToUpperInvariant() switch
+        {
+            "EURUSD" => ("6E=F", false),
+            "GBPUSD" => ("6B=F", false),
+            "USDJPY" => ("6J=F", true),
+            "AUDUSD" => ("6A=F", false),
+            "NZDUSD" => ("6N=F", false),
+            "USDCAD" => ("6C=F", true),
+            "USDCHF" => ("6S=F", true),
+            "BTCUSD" => ("BTC-USD", false),
+            "US500"  => ("^GSPC", false),
+            "USTECH" => ("^NDX", false),
+            "R_100"  => ("^GSPC", false),
+            "XAUUSD" => ("GC=F", false),
+            "XAGUSD" => ("SI=F", false),
+            var s    => ($"{s}=X", false)
+        };
+    }
+
+    private static (string Interval, string Range, int BucketSeconds) MapToYahooIntervalAndRange(string interval)
+    {
+        if (interval == "1M") return ("1mo", "10y", 0);
+
+        return interval.ToLowerInvariant() switch
+        {
+            "1m" => ("1m", "5d", 0),
+            "2m" => ("2m", "30d", 0),
+            "3m" => ("1m", "5d", 180),
+            "5m" => ("5m", "60d", 0),
+            "10m" => ("5m", "60d", 600),
+            "15m" => ("15m", "60d", 0),
+            "30m" => ("30m", "60d", 0),
+            "1h" => ("60m", "730d", 0),
+            "2h" => ("60m", "730d", 7200),
+            "4h" => ("60m", "730d", 14400),
+            "8h" => ("60m", "730d", 28800),
+            "1d" => ("1d", "5y", 0),
+            "1w" => ("1wk", "10y", 0),
+            _ => ("1d", "2y", 0)
         };
     }
 
