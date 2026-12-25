@@ -1,7 +1,5 @@
 /* ============================================================
-   ORTAK "NEDİR?" BİLGİ BİLEŞENİ
-   Sayfa stillerinden etkilenmemesi için yüksek özgüllükte yazıldı.
-   Varsayılan: kapalı. Üzerine gelince (masaüstü) veya tıklayınca açılır.
+   ORTAK "NEDİR?" BİLGİ BİLEŞENİ (MASAÜSTÜ + TABLET + MOBİL)
    ============================================================ */
 .info-hint {
     position: relative;
@@ -68,13 +66,13 @@
     top: calc(100% + 10px);
     left: 0;
     width: 360px;
-    max-width: calc(100vw - 32px);
+    max-width: calc(100vw - 24px);
     box-sizing: border-box;
     padding: 14px 16px;
     background: #1b1f2b;
     border: 1px solid rgba(41, 98, 255, 0.45);
     border-radius: 10px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
     color: #c7cad2;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 12.5px;
@@ -85,10 +83,10 @@
     letter-spacing: normal;
     text-transform: none;
     cursor: default;
+    z-index: 1200;
     animation: infoHintIn 0.16s ease-out;
 }
 
-/* Küçük ok */
 .info-hint > .info-hint-popover::before {
     content: "";
     position: absolute;
@@ -102,7 +100,6 @@
     transform: rotate(45deg);
 }
 
-/* Hover köprüsü: butondan popovera geçerken kapanmasın */
 .info-hint > .info-hint-popover::after {
     content: "";
     position: absolute;
@@ -121,6 +118,24 @@
         left: auto;
         right: 18px;
     }
+
+/* Dar mobil ekranlarda kart asla sağdan/soldan taşmasın */
+@media (max-width: 640px) {
+    .info-hint > .info-hint-popover,
+    .info-hint.align-right > .info-hint-popover {
+        position: fixed;
+        top: var(--popover-top, 110px);
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: none;
+    }
+
+    .info-hint > .info-hint-popover::before,
+    .info-hint.align-right > .info-hint-popover::before {
+        display: none;
+    }
+}
 
 @media (hover: hover) {
     .info-hint:hover > .info-hint-popover {

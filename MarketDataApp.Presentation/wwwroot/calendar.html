@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ekonomik Takvim – Bu Hafta &amp; Sonraki Hafta</title>
-    <link rel="stylesheet" href="/css/navbar.css?v=4">
-    <link rel="stylesheet" href="/css/info-hint.css?v=3">
-    <script src="/js/info-hint.js?v=3" defer></script>
+    <link rel="stylesheet" href="/css/navbar.css?v=5">
+    <link rel="stylesheet" href="/css/info-hint.css?v=5">
+    <script src="/js/info-hint.js?v=5" defer></script>
     <style>
         * {
             box-sizing: border-box;
@@ -288,6 +288,144 @@
                 border-color: #2962ff;
                 color: #ffffff;
             }
+
+        @media (max-width: 960px) {
+            body {
+                padding: 12px;
+                height: auto;
+                min-height: 100dvh;
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+
+            .header-bar {
+                padding: 0 4px;
+            }
+
+            .calendar-container {
+                margin: 0 4px 10px 4px;
+                padding: 14px;
+                overflow: visible;
+                flex: none;
+            }
+        }
+
+        /* Mobil ekranlarda 7 sütunlu tabloyu yatay taşmayan kart satırlarına dönüştür */
+        @media (max-width: 680px) {
+            .header-title-row h2 {
+                font-size: 18px;
+            }
+
+            .calendar-controls {
+                width: 100%;
+                gap: 8px;
+            }
+
+            .tz-select {
+                flex: 1 1 150px;
+            }
+
+            .filter-pill-group {
+                flex: 1 1 auto;
+            }
+
+            .filter-pill {
+                flex: 1;
+                padding: 6px 8px;
+                font-size: 11.5px;
+                text-align: center;
+            }
+
+            .jump-btn {
+                width: 100%;
+                text-align: center;
+            }
+
+            .calendar-container {
+                padding: 10px;
+            }
+
+            .day-header {
+                padding: 10px 12px;
+                font-size: 13.5px;
+                flex-wrap: wrap;
+            }
+
+            table, tbody {
+                display: block;
+                width: 100%;
+            }
+
+            thead {
+                display: none;
+            }
+
+            tbody tr {
+                display: grid;
+                grid-template-columns: auto auto 1fr;
+                gap: 6px 10px;
+                padding: 12px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+                align-items: center;
+            }
+
+            tbody td {
+                padding: 0;
+                border: none;
+                font-size: 13px;
+            }
+
+            tbody td.col-time {
+                grid-column: 1;
+                grid-row: 1;
+            }
+
+            tbody td.col-cur {
+                grid-column: 2;
+                grid-row: 1;
+            }
+
+            tbody td.col-imp {
+                grid-column: 3;
+                grid-row: 1;
+                text-align: right;
+            }
+
+            tbody td.col-title {
+                grid-column: 1 / -1;
+                grid-row: 2;
+                font-size: 13.5px;
+                line-height: 1.4;
+                padding-top: 2px;
+            }
+
+            tbody td.col-num {
+                grid-row: 3;
+                background: rgba(255, 255, 255, 0.03);
+                border-radius: 5px;
+                padding: 5px 8px;
+                font-size: 11.5px;
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+            }
+
+                tbody td.col-num::before {
+                    content: attr(data-label);
+                    font-size: 10px;
+                    color: #787b86;
+                    text-transform: uppercase;
+                    font-weight: 600;
+                }
+
+            tbody td.col-actual { grid-column: 1; }
+            tbody td.col-forecast { grid-column: 2; }
+            tbody td.col-prev { grid-column: 3; }
+
+            tbody tr.row-holiday td.col-num {
+                display: none;
+            }
+        }
     </style>
 </head>
 <body>
@@ -567,14 +705,14 @@
                         const actualColor = getActualColor(actual, forecast);
 
                         html += `
-                            <tr>
-                                <td style="color:${imp === 'holiday' ? '#9ca3af' : '#5c8aff'}; font-weight:600; white-space:nowrap;">${formatEventTime(item)}</td>
-                                <td><strong style="font-size:14px; color:#fff;">${item.country || item.Country}</strong></td>
-                                <td style="color:${imp === 'holiday' ? '#9ca3af' : '#e5e7eb'}; font-weight:500;">${item.title || item.Title}</td>
-                                <td style="color:${actualColor}; font-weight:${actual !== '-' ? '700' : '400'};">${actual}</td>
-                                <td style="color:#9aa0a6;">${forecast}</td>
-                                <td style="color:#9aa0a6;">${previous}</td>
-                                <td>${impBadge}</td>
+                            <tr class="${imp === 'holiday' ? 'row-holiday' : ''}">
+                                <td class="col-time" style="color:${imp === 'holiday' ? '#9ca3af' : '#5c8aff'}; font-weight:600; white-space:nowrap;">${formatEventTime(item)}</td>
+                                <td class="col-cur"><strong style="font-size:14px; color:#fff;">${item.country || item.Country}</strong></td>
+                                <td class="col-title" style="color:${imp === 'holiday' ? '#9ca3af' : '#e5e7eb'}; font-weight:500;">${item.title || item.Title}</td>
+                                <td class="col-num col-actual" data-label="Açıklanan" style="color:${actualColor}; font-weight:${actual !== '-' ? '700' : '400'};">${actual}</td>
+                                <td class="col-num col-forecast" data-label="Beklenti" style="color:#9aa0a6;">${forecast}</td>
+                                <td class="col-num col-prev" data-label="Önceki" style="color:#9aa0a6;">${previous}</td>
+                                <td class="col-imp">${impBadge}</td>
                             </tr>
                         `;
                     });

@@ -1,5 +1,5 @@
 // "Nedir?" bilgi kartları: tıklayınca aç/kapat, dışarı tıklayınca veya ESC ile kapat.
-// Popover ekrandan taşacaksa otomatik olarak sağa hizalanır.
+// Masaüstünde ekran kenarına göre hizalar, mobilde tetikleyicinin hemen altına sabitler.
 (function () {
     function closeAll(except) {
         document.querySelectorAll('.info-hint.open').forEach(function (el) {
@@ -12,7 +12,14 @@
         var pop = hint.querySelector('.info-hint-popover');
         if (!pop) return;
         var rect = hint.getBoundingClientRect();
-        var popWidth = Math.min(360, window.innerWidth - 32);
+
+        if (window.innerWidth <= 640) {
+            var topPx = Math.min(window.innerHeight - 260, Math.max(12, rect.bottom + 8));
+            pop.style.setProperty('--popover-top', Math.round(topPx) + 'px');
+            return;
+        }
+
+        var popWidth = Math.min(360, window.innerWidth - 24);
         if (rect.left + popWidth > window.innerWidth - 16) {
             hint.classList.add('align-right');
         }
@@ -42,6 +49,10 @@
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') closeAll(null);
         });
+
+        window.addEventListener('scroll', function () {
+            if (window.innerWidth <= 640) closeAll(null);
+        }, { passive: true });
     }
 
     if (document.readyState === 'loading') {

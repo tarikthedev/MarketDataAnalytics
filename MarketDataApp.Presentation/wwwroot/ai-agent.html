@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI &amp; Kantitatif Makro Sentez Motoru</title>
-    <link rel="stylesheet" href="/css/navbar.css?v=4">
-    <link rel="stylesheet" href="/css/info-hint.css?v=3">
-    <script src="/js/info-hint.js?v=3" defer></script>
+    <link rel="stylesheet" href="/css/navbar.css?v=5">
+    <link rel="stylesheet" href="/css/info-hint.css?v=5">
+    <script src="/js/info-hint.js?v=5" defer></script>
     <style>
         * {
             box-sizing: border-box;
@@ -418,18 +418,73 @@
             border-radius: 4px;
         }
 
-        @media (max-width: 900px) {
+        @media (max-width: 960px) {
+            body {
+                padding: 12px;
+                height: auto;
+                min-height: 100dvh;
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+
+            .header-bar {
+                padding: 0 4px;
+            }
+
             .layout-grid {
                 grid-template-columns: 1fr;
+                padding: 0 4px 12px 4px;
+                gap: 14px;
+                flex: none;
             }
+
+            .pairs-panel {
+                padding: 12px;
+                overflow: visible;
+            }
+
+            #pairsList {
+                display: grid !important;
+                grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+                gap: 7px !important;
+            }
+
+            .pair-btn {
+                padding: 8px 10px;
+                justify-content: center;
+                text-align: center;
+                font-size: 13px;
+            }
+
+                .pair-btn .pair-sub {
+                    display: none;
+                }
+
+            .report-panel {
+                padding: 16px;
+                overflow: visible;
+            }
+
             .score-banner {
                 grid-template-columns: 1fr;
+                padding: 14px;
             }
+
             .score-circle-wrap {
                 border-right: none;
                 border-bottom: 1px solid #2a2e39;
                 padding-right: 0;
                 padding-bottom: 12px;
+            }
+
+            .pillars-grid {
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+            }
+
+            .catalyst-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 3px;
             }
         }
     </style>
@@ -540,7 +595,7 @@
             list.innerHTML = pairs.map(p => `
                 <button class="pair-btn ${p.symbol === currentSymbol ? 'active' : ''}" onclick="selectPair('${p.symbol}', '${p.name}')">
                     <span>${p.symbol}</span>
-                    <span style="font-size:11px; opacity:0.65;">${p.name}</span>
+                    <span class="pair-sub" style="font-size:11px; opacity:0.65;">${p.name}</span>
                 </button>
             `).join('');
         }

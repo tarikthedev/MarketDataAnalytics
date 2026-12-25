@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="/css/navbar.css?v=4">
-    <link rel="stylesheet" href="/css/info-hint.css?v=3">
-    <script src="/js/info-hint.js?v=3" defer></script>
+    <link rel="stylesheet" href="/css/navbar.css?v=5">
+    <link rel="stylesheet" href="/css/info-hint.css?v=5">
+    <script src="/js/info-hint.js?v=5" defer></script>
     <!-- TradingView Lightweight Charts Sabit Sürüm -->
     <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
     <title>COT Kurumsal Analiz Paneli</title>
@@ -93,7 +93,7 @@
             overflow-y: auto;
             display: grid;
             grid-gap: 15px;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
             align-content: start;
             padding-bottom: 30px;
             padding-right: 10px;
@@ -450,6 +450,103 @@
             font-size: 13px;
             font-weight: 600;
         }
+
+        .time-machine-group {
+            margin-left: auto;
+            background: rgba(41, 98, 255, 0.1);
+            border-color: #2962ff;
+            align-items: center;
+        }
+
+        .time-machine-label {
+            font-size: 12px;
+            font-weight: bold;
+            color: #fff;
+            width: 140px;
+            text-align: center;
+        }
+
+        .modal-controls-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 960px) {
+            body {
+                padding: 12px;
+                height: auto;
+                min-height: 100dvh;
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+
+            .header {
+                gap: 10px;
+                padding-bottom: 12px;
+            }
+
+                .header h2 {
+                    font-size: 19px;
+                }
+
+            .time-machine-group {
+                margin-left: 0;
+                width: 100%;
+                justify-content: space-between;
+                flex-wrap: wrap;
+            }
+
+                .time-machine-group input[type="range"] {
+                    flex: 1;
+                    min-width: 110px;
+                }
+
+            .time-machine-label {
+                width: auto;
+                min-width: 110px;
+                text-align: right;
+            }
+
+            .period-filter-group {
+                width: 100%;
+                flex-wrap: wrap;
+                gap: 4px;
+            }
+
+                .period-filter-group .filter-btn {
+                    flex: 1 1 auto;
+                    text-align: center;
+                    padding: 7px 8px;
+                }
+
+            .features {
+                overflow: visible;
+                flex: none;
+                padding-right: 0;
+                padding-bottom: 16px;
+            }
+
+            .modal-content {
+                height: min(500px, 84dvh);
+            }
+
+            .modal-header {
+                flex-wrap: wrap;
+                gap: 10px;
+                padding: 12px 14px;
+            }
+
+                .modal-header h3 {
+                    font-size: 15px;
+                }
+
+            .chart-btn {
+                padding: 4px 8px;
+                font-size: 11px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -489,13 +586,13 @@
             <span>Commitment of Traders Raporu 6A / 12A / 24A / 48A Periyotluk Hareketler • <b id="cotSyncBadge" style="color:#82b1ff; font-weight:600;">Otomatik CFTC Takibi Aktif</b></span>
         </div>
 
-        <div class="filter-group" style="margin-left: auto; background: rgba(41, 98, 255, 0.1); border-color: #2962ff;">
-            <span class="filter-label" style="color: #2962ff;">⏳ ZAMAN MAKİNESİ:</span>
+        <div class="filter-group time-machine-group">
+            <span class="filter-label" style="color: #2962ff; font-size: 12px; font-weight: 700; white-space: nowrap;">⏳ ZAMAN MAKİNESİ:</span>
             <input type="range" id="timeMachine" min="0" max="52" value="0" step="1" style="cursor: pointer; accent-color: #2962ff;">
-            <span id="timeMachineLabel" style="font-size: 12px; font-weight: bold; color: #fff; width: 140px; text-align: center;">Güncel Hafta</span>
+            <span id="timeMachineLabel" class="time-machine-label">Güncel Hafta</span>
         </div>
 
-        <div class="filter-group">
+        <div class="filter-group period-filter-group">
             <button class="filter-btn active" data-period="none" onclick="changePeriodFilter('none')">Filtre Yok</button>
             <button class="filter-btn" data-period="sixMonth" onclick="changePeriodFilter('sixMonth')">6 Aylık</button>
             <button class="filter-btn" data-period="oneYear" onclick="changePeriodFilter('oneYear')">12 Aylık</button>
@@ -519,7 +616,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h3 id="modalTitle">Kurumsal Net Pozisyon Geçmişi</h3>
-                <div style="display: flex; align-items: center; gap: 15px;">
+                <div class="modal-controls-row">
                     <div class="chart-btn-group">
                         <button class="chart-btn" data-range="6m" onclick="filterChartData('6m')">6 Ay</button>
                         <button class="chart-btn" data-range="12m" onclick="filterChartData('12m')">12 Ay</button>

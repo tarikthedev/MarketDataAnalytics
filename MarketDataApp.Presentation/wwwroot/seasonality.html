@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mevsimsellik & Kesişim Analizi</title>
-    <link rel="stylesheet" href="/css/navbar.css?v=4">
-    <link rel="stylesheet" href="/css/info-hint.css?v=3">
-    <script src="/js/info-hint.js?v=3" defer></script>
+    <link rel="stylesheet" href="/css/navbar.css?v=5">
+    <link rel="stylesheet" href="/css/info-hint.css?v=5">
+    <script src="/js/info-hint.js?v=5" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         * {
@@ -27,10 +27,11 @@
 
         .top-bar {
             display: flex;
-            gap: 20px;
+            flex-wrap: wrap;
+            gap: 12px 16px;
             width: 100%;
             padding: 0 20px;
-            margin: 0 auto 20px auto;
+            margin: 0 auto 16px auto;
             align-items: center;
         }
 
@@ -322,6 +323,91 @@
                 transform: translateX(20px);
                 background-color: #fff;
             }
+
+        /* TABLET & MOBİL TAM UYUMLU DÜZEN (iPad Mini 768px & Telefonlar) */
+        @media (max-width: 1024px) {
+            body {
+                padding: 12px;
+                height: auto;
+                min-height: 100dvh;
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+
+            .top-bar {
+                padding: 0 4px;
+                margin-bottom: 14px;
+                gap: 10px 12px;
+            }
+
+            .content-grid {
+                grid-template-columns: 1fr;
+                padding: 0 4px 12px 4px;
+                gap: 16px;
+                flex: none;
+            }
+
+            .chart-container {
+                height: 410px;
+                min-height: 360px;
+            }
+
+            .confluence-panel {
+                overflow: visible;
+                max-height: none;
+            }
+
+            #confluenceList {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+                gap: 10px;
+            }
+
+            .conf-item {
+                margin-bottom: 0;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .tv-symbol-btn {
+                font-size: 19px;
+                padding: 4px 6px;
+            }
+
+            .symbol-popup {
+                width: min(280px, calc(100vw - 24px));
+            }
+
+            .timeframe-selectors {
+                width: 100%;
+                height: auto;
+                padding: 8px 12px;
+                flex-wrap: wrap;
+                gap: 8px 14px;
+                justify-content: flex-start;
+            }
+
+            .tf-cb {
+                margin-right: 0;
+                font-size: 13px;
+            }
+
+            .switch-container {
+                margin-left: 0;
+                padding-left: 0;
+                border-left: none;
+            }
+
+            .chart-container {
+                height: 320px;
+                min-height: 300px;
+                padding: 10px;
+            }
+
+            #confluenceList {
+                grid-template-columns: 1fr;
+            }
+        }
     </style>
 </head>
 <body>

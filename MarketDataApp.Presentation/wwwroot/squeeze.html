@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sıkışma Analizi (Volatility Squeeze)</title>
-    <link rel="stylesheet" href="/css/navbar.css?v=4">
-    <link rel="stylesheet" href="/css/info-hint.css?v=3">
-    <script src="/js/info-hint.js?v=3" defer></script>
+    <link rel="stylesheet" href="/css/navbar.css?v=5">
+    <link rel="stylesheet" href="/css/info-hint.css?v=5">
+    <script src="/js/info-hint.js?v=5" defer></script>
     <style>
         * {
             box-sizing: border-box;
@@ -37,7 +37,7 @@
 
         .cards-container {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
             gap: 18px;
             width: 100%;
             padding: 0 20px 24px 20px;
@@ -50,6 +50,7 @@
         .filter-group {
             display: flex;
             gap: 8px;
+            flex-wrap: wrap;
         }
 
         .filter-btn {
@@ -223,6 +224,39 @@
         .cards-container::-webkit-scrollbar-thumb {
             background: #363c4e;
             border-radius: 4px;
+        }
+
+        @media (max-width: 900px) {
+            body {
+                padding: 12px;
+                height: auto;
+                min-height: 100dvh;
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+
+            .header-bar {
+                padding: 0 4px;
+                margin-bottom: 12px;
+            }
+
+            .cards-container {
+                padding: 0 4px 16px 4px;
+                gap: 14px;
+                overflow: visible;
+                flex: none;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .filter-btn {
+                padding: 7px 11px;
+                font-size: 12px;
+            }
+
+            .search-input {
+                width: 100%;
+            }
         }
     </style>
 </head>
