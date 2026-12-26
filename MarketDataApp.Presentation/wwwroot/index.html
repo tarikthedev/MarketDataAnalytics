@@ -317,6 +317,34 @@
                 color: #ef5350;
             }
 
+        .candle-countdown {
+            position: absolute;
+            right: 0;
+            z-index: 25;
+            pointer-events: none;
+            font-family: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, monospace;
+            font-variant-numeric: tabular-nums;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1;
+            color: #ffffff;
+            background-color: #26a69a;
+            padding: 3px 6px 4px 6px;
+            text-align: center;
+            border-top: 1px solid rgba(19, 23, 34, 0.28);
+            border-radius: 0 0 2px 2px;
+            white-space: nowrap;
+            box-sizing: border-box;
+        }
+
+            .candle-countdown.down {
+                background-color: #ef5350;
+            }
+
+            .candle-countdown.hidden {
+                display: none;
+            }
+
         @media (max-width: 820px) {
             body {
                 padding: 10px;
@@ -493,6 +521,7 @@
             <span><span class="label">K:</span><span id="valC" class="val">-</span></span>
             <span id="valDiff" class="val">-</span>
         </div>
+        <div id="candleCountdown" class="candle-countdown hidden" aria-hidden="true"></div>
         <div id="chart"></div>
     </div>
 
@@ -865,6 +894,7 @@
                     from: formattedData.length - visibleBars,
                     to: formattedData.length + 6
                 });
+                requestAnimationFrame(updateCountdownPositionAndText);
                 return true;
             } catch (error) {
                 if (reqId !== activeMarketRequestId) return false;
@@ -880,7 +910,97 @@
 
         let livePollingTimer = null;
         let statusRefreshTimer = null;
+        let countdownTimer = null;
+        let boundaryFetchTimer = null;
+        let isMarketOpen = false;
+        let lastBoundaryTriggerBucket = null;
+        let currentMarketStatus = null;
         let activeMarketRequestId = 0;
+
+        function getNextCandleCloseTimestampSec(nowSec, interval) {
+            if (interval === "1M") {
+                const d = new Date(nowSec * 1000);
+                return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 1000);
+            }
+            if (interval === "1w") {
+                return getCandleBucketTime(nowSec, "1w") + 604800;
+            }
+            const secMap = {
+                "1m": 60, "2m": 120, "3m": 180, "5m": 300,
+                "10m": 600, "15m": 900, "30m": 1800,
+                "1h": 3600, "2h": 7200, "4h": 14400, "8h": 28800,
+                "1d": 86400
+            };
+            const sec = secMap[interval] || 60;
+            return getCandleBucketTime(nowSec, interval) + sec;
+        }
+
+        function formatRemainingCountdown(remainingSec, interval) {
+            const sec = Math.max(0, Math.floor(remainingSec));
+            if (sec >= 86400) {
+                const days = Math.floor(sec / 86400);
+                const hours = Math.floor((sec % 86400) / 3600);
+                const mins = Math.floor((sec % 3600) / 60);
+                return `${days}g ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+            }
+            const hours = Math.floor(sec / 3600);
+            const mins = Math.floor((sec % 3600) / 60);
+            const secs = sec % 60;
+            if (hours > 0 || ["1h", "2h", "4h", "8h", "1d", "1w", "1M"].includes(interval)) {
+                return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function hideCountdown() {
+            const el = document.getElementById("candleCountdown");
+            if (el) el.classList.add("hidden");
+        }
+
+        function updateCountdownPositionAndText() {
+            const el = document.getElementById("candleCountdown");
+            if (!el) return;
+            if (!isMarketOpen || !currentCandle || !candleSeries) {
+                el.classList.add("hidden");
+                return;
+            }
+
+            let y = null;
+            let psWidth = 0;
+            try {
+                y = candleSeries.priceToCoordinate(Number(currentCandle.close));
+                psWidth = chart.priceScale('right').width();
+            } catch {
+                el.classList.add("hidden");
+                return;
+            }
+
+            const chartHeight = chartContainer.clientHeight;
+            if (y === null || y === undefined || isNaN(y) || y < 12 || y > chartHeight - 38 || psWidth <= 0) {
+                el.classList.add("hidden");
+                return;
+            }
+
+            const nowSec = Math.floor(Date.now() / 1000);
+            const closeSec = getNextCandleCloseTimestampSec(nowSec, currentInterval);
+            const remaining = closeSec - nowSec;
+
+            el.innerText = formatRemainingCountdown(remaining, currentInterval);
+            el.classList.toggle("down", Number(currentCandle.close) < Number(currentCandle.open));
+            el.style.top = `${Math.round(y + 8)}px`;
+            el.style.width = `${Math.max(54, Math.round(psWidth) - 2)}px`;
+            el.classList.remove("hidden");
+
+            if (remaining <= 1 && lastBoundaryTriggerBucket !== closeSec) {
+                lastBoundaryTriggerBucket = closeSec;
+                const sym = currentSymbol;
+                const reqId = activeMarketRequestId;
+                if (boundaryFetchTimer) clearTimeout(boundaryFetchTimer);
+                boundaryFetchTimer = setTimeout(() => {
+                    pollLatestCandles(sym, reqId);
+                }, 1200);
+            }
+        }
 
         function clearMarketTimers() {
             if (socket) {
@@ -895,10 +1015,68 @@
                 clearInterval(statusRefreshTimer);
                 statusRefreshTimer = null;
             }
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
+            if (boundaryFetchTimer) {
+                clearTimeout(boundaryFetchTimer);
+                boundaryFetchTimer = null;
+            }
+            isMarketOpen = false;
+            lastBoundaryTriggerBucket = null;
+            hideCountdown();
+        }
+
+        async function pollLatestCandles(symbol, reqId) {
+            if (reqId !== activeMarketRequestId || currentSymbol !== symbol) return;
+            try {
+                const url = `/api/market/candles?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(currentInterval)}&limit=2`;
+                const res = await fetch(url);
+                if (reqId !== activeMarketRequestId || !res.ok) return;
+                const data = await res.json();
+                if (reqId !== activeMarketRequestId) return;
+                if (Array.isArray(data) && data.length > 0) {
+                    const incoming = normalizeAndMergeCandles(data, currentInterval);
+                    for (const bar of incoming) {
+                        if (currentCandle && bar.time < currentCandle.time) {
+                            continue;
+                        }
+                        let nextCandle;
+                        if (currentCandle && bar.time === currentCandle.time) {
+                            if (bar.high === bar.low) {
+                                nextCandle = {
+                                    time: bar.time,
+                                    open: currentCandle.open,
+                                    high: Math.max(currentCandle.high, bar.high),
+                                    low: Math.min(currentCandle.low, bar.low),
+                                    close: bar.close
+                                };
+                            } else {
+                                nextCandle = {
+                                    time: bar.time,
+                                    open: bar.open,
+                                    high: Math.max(currentCandle.high, bar.high),
+                                    low: Math.min(currentCandle.low, bar.low),
+                                    close: bar.close
+                                };
+                            }
+                        } else {
+                            nextCandle = bar;
+                        }
+                        currentCandle = nextCandle;
+                        candleSeries.update(nextCandle);
+                        updateOhlcLegend(nextCandle);
+                    }
+                    setLiveStatus(currentMarketStatus ? currentMarketStatus.reason : "Seans Açık", currentInterval);
+                    requestAnimationFrame(updateCountdownPositionAndText);
+                }
+            } catch { }
         }
 
         function applyStatusAndPolling(symbol, status, reqId) {
             if (reqId !== activeMarketRequestId || currentSymbol !== symbol) return;
+            currentMarketStatus = status;
 
             const sourceTag = document.getElementById("sourceTag");
             if (sourceTag && status && status.source) {
@@ -913,8 +1091,14 @@
                 clearInterval(statusRefreshTimer);
                 statusRefreshTimer = null;
             }
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
 
             if (status && status.isOpen === false) {
+                isMarketOpen = false;
+                hideCountdown();
                 setClosedStatus(status.reason);
                 // Piyasa kapalıyken 10 sn'lik mum sorgusu yapma; 60 sn'de bir açılış kontrolü yap
                 statusRefreshTimer = setInterval(async () => {
@@ -927,51 +1111,13 @@
                 return;
             }
 
+            isMarketOpen = true;
             setLiveStatus(status ? status.reason : "Seans Açık", currentInterval);
-            livePollingTimer = setInterval(async () => {
-                if (reqId !== activeMarketRequestId || currentSymbol !== symbol) return;
-                try {
-                    const url = `/api/market/candles?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(currentInterval)}&limit=2`;
-                    const res = await fetch(url);
-                    if (reqId !== activeMarketRequestId || !res.ok) return;
-                    const data = await res.json();
-                    if (reqId !== activeMarketRequestId) return;
-                    if (Array.isArray(data) && data.length > 0) {
-                        const incoming = normalizeAndMergeCandles(data, currentInterval);
-                        for (const bar of incoming) {
-                            if (currentCandle && bar.time < currentCandle.time) {
-                                continue;
-                            }
-                            let nextCandle;
-                            if (currentCandle && bar.time === currentCandle.time) {
-                                // Tek tick'lik düz mum geldiyse mevcut gövdeyi bozmadan birleştir; gerçek OHLC geldiyse doğrudan güncelle
-                                if (bar.high === bar.low) {
-                                    nextCandle = {
-                                        time: bar.time,
-                                        open: currentCandle.open,
-                                        high: Math.max(currentCandle.high, bar.high),
-                                        low: Math.min(currentCandle.low, bar.low),
-                                        close: bar.close
-                                    };
-                                } else {
-                                    nextCandle = {
-                                        time: bar.time,
-                                        open: bar.open,
-                                        high: Math.max(currentCandle.high, bar.high),
-                                        low: Math.min(currentCandle.low, bar.low),
-                                        close: bar.close
-                                    };
-                                }
-                            } else {
-                                nextCandle = bar;
-                            }
-                            currentCandle = nextCandle;
-                            candleSeries.update(nextCandle);
-                            updateOhlcLegend(nextCandle);
-                        }
-                        setLiveStatus(status ? status.reason : "Seans Açık", currentInterval);
-                    }
-                } catch { }
+            requestAnimationFrame(updateCountdownPositionAndText);
+            countdownTimer = setInterval(updateCountdownPositionAndText, 1000);
+
+            livePollingTimer = setInterval(() => {
+                pollLatestCandles(symbol, reqId);
             }, 10000);
 
             // Seans açıkken de her 60 sn'de bir kapanış / tatil kontrolü yap
@@ -1072,8 +1218,13 @@
             });
         });
 
+        chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+            requestAnimationFrame(updateCountdownPositionAndText);
+        });
+
         window.addEventListener("resize", () => {
             chart.resize(chartContainer.clientWidth, chartContainer.clientHeight);
+            requestAnimationFrame(updateCountdownPositionAndText);
         });
 
         // --- URL'DEN GELEN PARİTEYİ YAKALA (Sıkışma sayfasından vs. gelindiğinde) ---

@@ -15,7 +15,7 @@ Döviz (FX), kıymetli madenler, kripto ve ABD endeksleri için canlı mum veris
 
 ## Ekran Görüntüleri
 
-**Canlı Piyasa Grafiği (EURUSD 1D – CME Futures OHLC)**
+**Canlı Piyasa Grafiği (BTCUSD 1D – Binance Live & Mum Geri Sayımı)**
 ![Canlı Piyasa Grafiği](docs/screenshots/live-chart.png)
 
 **COT Kurumsal Pozisyon Analizi**
