@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ekonomik Takvim – Bu Hafta &amp; Sonraki Hafta</title>
-    <link rel="stylesheet" href="/css/navbar.css?v=5">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="stylesheet" href="/css/navbar.css?v=6">
     <link rel="stylesheet" href="/css/info-hint.css?v=5">
     <script src="/js/info-hint.js?v=5" defer></script>
     <style>
@@ -445,14 +447,14 @@
     <div class="header-bar">
         <div>
             <div class="header-title-row">
-                <h2>📅 Ekonomik Takvim</h2>
+                <h2 class="inline-heading"><svg class="ui-icon" style="width:20px; height:20px; color:#5c8aff;" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>Ekonomik Takvim</span></h2>
                 <div class="info-hint" tabindex="0">
                     <button type="button" class="info-hint-trigger" aria-label="Ekonomik Takvim Nedir?">
                         <span class="info-hint-icon">?</span>
                         <span>Nedir?</span>
                     </button>
                     <div class="info-hint-popover">
-                        <h4>📅 Ekonomik Takvim Nedir?</h4>
+                        <h4>Ekonomik Takvim Nedir?</h4>
                         <p>Merkez bankalarının faiz kararları, enflasyon (TÜFE/PCE), büyüme (GSYİH) ve istihdam gibi piyasalarda sert fiyat hareketleri yaratan makroekonomik verilerin yayın saatlerini listeler.</p>
                         <ul>
                             <li><strong>Bu Hafta &amp; Sonraki Hafta:</strong> Hem içinde bulunduğumuz hafta hem de gelecek haftanın planlanan verileri ayrı bölümlerde gösterilir.</li>
@@ -467,10 +469,10 @@
 
         <div class="calendar-controls">
             <select id="calendarTzSelect" class="tz-select" onchange="onTimezoneChange()" title="Saat Dilimi">
-                <option value="Europe/Istanbul" selected>🇹🇷 Türkiye (TSİ)</option>
-                <option value="America/New_York">🇺🇸 New York (EST/EDT)</option>
-                <option value="Europe/London">🇬🇧 Londra (GMT/BST)</option>
-                <option value="UTC">🌐 UTC</option>
+                <option value="Europe/Istanbul" selected>TR · Türkiye (TSİ)</option>
+                <option value="America/New_York">US · New York (EST/EDT)</option>
+                <option value="Europe/London">UK · Londra (GMT/BST)</option>
+                <option value="UTC">UTC</option>
             </select>
             <div class="filter-pill-group">
                 <button class="filter-pill active" id="btnHighOnly" onclick="setImpactMode(false)">Sadece Yüksek Etki</button>
@@ -487,7 +489,7 @@
 
     <footer class="terminal-footer">
         <div class="footer-disclaimer">
-            <span>⚠️</span>
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             <span><strong>Yasal Uyarı:</strong> Bu platformda sunulan grafik, veri ve analizler yalnızca bilgilendirme amaçlıdır; <strong>yatırım tavsiyesi değildir.</strong></span>
         </div>
         <div class="footer-meta">
@@ -634,8 +636,8 @@
             const badgeClass = isNextWeek ? 'upcoming' : 'current';
             const badgeLabel = isNextWeek ? 'SONRAKİ HAFTA' : 'BU HAFTA';
             const titleText = isNextWeek
-                ? '⏭️ Gelecek Hafta Ekonomik Takvimi'
-                : '📌 Bu Hafta Ekonomik Takvimi';
+                ? 'Gelecek Hafta Ekonomik Takvimi'
+                : 'Bu Hafta Ekonomik Takvimi';
             const rangeStr = formatTurkishRange(mondayYmd);
 
             let html = `
@@ -669,7 +671,7 @@
                 html += `
                     <div class="${cardClasses.join(' ')}">
                         <div class="day-header">
-                            <div>📅 ${formatTurkishDayHeader(dayKey)} ${badgeToday}</div>
+                            <div class="inline-heading"><svg class="ui-icon ui-icon-sm" style="color:#9aa0a6;" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>${formatTurkishDayHeader(dayKey)}</span> ${badgeToday}</div>
                             ${nextWeekMiniTag}
                         </div>
                 `;

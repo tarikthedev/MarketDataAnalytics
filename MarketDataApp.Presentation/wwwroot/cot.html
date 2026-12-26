@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="/css/navbar.css?v=5">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="stylesheet" href="/css/navbar.css?v=6">
     <link rel="stylesheet" href="/css/info-hint.css?v=5">
     <script src="/js/info-hint.js?v=5" defer></script>
     <!-- TradingView Lightweight Charts Sabit Sürüm -->
@@ -143,7 +145,7 @@
             background: rgba(255, 255, 255, 0.125);
             border-radius: 0.75rem;
             overflow: hidden;
-            min-height: 275px;
+            min-height: 238px;
             position: relative;
             cursor: pointer;
         }
@@ -193,8 +195,9 @@
             inset: var(--border);
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
-            padding: 1.25rem 1.5rem;
+            justify-content: flex-start;
+            gap: 10px;
+            padding: 1.15rem 1.35rem;
         }
 
         .card-top {
@@ -247,8 +250,8 @@
         .metric-list {
             display: flex;
             flex-direction: column;
-            gap: 10px;
-            margin: 12px 0 6px 0;
+            gap: 9px;
+            margin: 4px 0 0 0;
         }
 
         .metric-item {
@@ -573,7 +576,7 @@
                         <span>Nedir?</span>
                     </button>
                     <div class="info-hint-popover">
-                        <h4>📊 COT (Commitment of Traders) Nedir?</h4>
+                        <h4>COT (Commitment of Traders) Nedir?</h4>
                         <p>ABD Emtia Vadeli İşlemler Komisyonu (CFTC) tarafından her hafta yayınlanan ve büyük bankalar, kurumlar ile fonların vadeli piyasalardaki net alım/satım pozisyonlarını gösteren resmi rapordur.</p>
                         <ul>
                             <li><strong>6A / 12A / 24A / 48A Skorları:</strong> Mevcut net pozisyonun son dönemin en düşük ve en yüksek değerlerine göre %0–%100 arasındaki konumudur.</li>
@@ -587,7 +590,7 @@
         </div>
 
         <div class="filter-group time-machine-group">
-            <span class="filter-label" style="color: #2962ff; font-size: 12px; font-weight: 700; white-space: nowrap;">⏳ ZAMAN MAKİNESİ:</span>
+            <span class="filter-label" style="color: #2962ff; font-size: 12px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>ZAMAN MAKİNESİ:</span>
             <input type="range" id="timeMachine" min="0" max="52" value="0" step="1" style="cursor: pointer; accent-color: #2962ff;">
             <span id="timeMachineLabel" class="time-machine-label">Güncel Hafta</span>
         </div>
@@ -606,7 +609,7 @@
         <div class="cot-spinner"></div>
         <div class="cot-loading-title">Kurumsal COT Verileri Yükleniyor...</div>
         <div class="cot-loading-desc">Lütfen bekleyiniz, CFTC kurumsal pozisyonlanma ve piyasa verileri taranıyor.</div>
-        <div class="cot-loading-badge">⏳ Veriler getiriliyor, lütfen bekleyiniz...</div>
+        <div class="cot-loading-badge">Veriler getiriliyor, lütfen bekleyiniz...</div>
     </div>
 
     <div class="features" id="featuresContainer"></div>
@@ -642,7 +645,7 @@
 
     <footer class="terminal-footer">
         <div class="footer-disclaimer">
-            <span>⚠️</span>
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             <span><strong>Yasal Uyarı:</strong> Bu platformda sunulan grafik, veri ve analizler yalnızca bilgilendirme amaçlıdır; <strong>yatırım tavsiyesi değildir.</strong></span>
         </div>
         <div class="footer-meta">
@@ -676,9 +679,21 @@
         };
 
         const groupsDefinition = [
-            { id: "FX", title: "🌍 Forex (Döviz Piyasası)" },
-            { id: "Commodity", title: "🛢️ Emtia Piyasası" },
-            { id: "Bond", title: "📜 Tahvil Piyasası (Treasuries)" }
+            {
+                id: "FX",
+                icon: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+                title: "Forex (Döviz Piyasası)"
+            },
+            {
+                id: "Commodity",
+                icon: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+                title: "Emtia Piyasası"
+            },
+            {
+                id: "Bond",
+                icon: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg>`,
+                title: "Tahvil Piyasası (Treasuries)"
+            }
         ];
 
         function getColor(score) {
@@ -755,7 +770,7 @@
 
                 const headerDiv = document.createElement("div");
                 headerDiv.style.gridColumn = "1 / -1";
-                headerDiv.innerHTML = `<h3 style="color:#fff; border-bottom:1px solid #363c4e; padding-bottom:8px; margin-top:20px; margin-bottom:5px;">${groupConfig.title}</h3>`;
+                headerDiv.innerHTML = `<h3 class="inline-heading" style="color:#fff; border-bottom:1px solid #363c4e; padding-bottom:8px; margin-top:20px; margin-bottom:5px; width:100%;">${groupConfig.icon}<span>${groupConfig.title}</span></h3>`;
                 container.appendChild(headerDiv);
 
                 groupData.forEach(item => {
@@ -779,8 +794,8 @@
                         : `<span style="font-size: 12px; color: #d1d4dc;">Haftalık Değişim: <span style="color: #d1d4dc; font-weight: 700;">(0)</span></span>`;
 
                     let statusBadge = "";
-                    if (isStrongest) statusBadge = `<span class="status-tag strong">🔥 EN GÜÇLÜ</span>`;
-                    if (isWeakest) statusBadge = `<span class="status-tag weak">❄️ EN ZAYIF</span>`;
+                    if (isStrongest) statusBadge = `<span class="status-tag strong">EN GÜÇLÜ</span>`;
+                    if (isWeakest) statusBadge = `<span class="status-tag weak">EN ZAYIF</span>`;
 
                     const fourYearScore = item.fourYear ? item.fourYear.indexScore : 0;
                     const fourYearBias = item.fourYear ? item.fourYear.bias : "-";
@@ -863,7 +878,7 @@
                 overlay.classList.add("hidden");
                 container.innerHTML = `
                     <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;text-align:center;">
-                        <div style="font-size: 40px; margin-bottom: 12px;">⚠️</div>
+                        <div style="margin-bottom: 12px; color:#ef5350;"><svg class="ui-icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
                         <div style="font-size:20px;font-weight:700;color:#ef5350;margin-bottom:10px;">Veriler Yüklenirken Bir Hata Oluştu</div>
                         <div style="font-size:14px;color:#9aa0a6;max-width:480px;margin-bottom:18px;">${err.message}</div>
                         <button onclick="initCotBoard()" style="background:#2962ff;color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-weight:600;">Tekrar Dene</button>
@@ -880,7 +895,7 @@
                 if (!res.ok) return;
                 const st = await res.json();
                 const cadence = st.refreshCadence || st.RefreshCadence || 'Otomatik Takip Aktif';
-                badge.innerText = `🔄 ${cadence}`;
+                badge.innerHTML = `<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-right:4px;"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>${cadence}`;
             } catch { }
         }
 

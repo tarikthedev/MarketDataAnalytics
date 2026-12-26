@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sıkışma Analizi (Volatility Squeeze)</title>
-    <link rel="stylesheet" href="/css/navbar.css?v=5">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="stylesheet" href="/css/navbar.css?v=6">
     <link rel="stylesheet" href="/css/info-hint.css?v=5">
     <script src="/js/info-hint.js?v=5" defer></script>
     <style>
@@ -44,7 +46,7 @@
             overflow-y: auto;
             flex: 1;
             align-content: start;
-            align-items: start;
+            align-items: stretch;
         }
 
         .filter-group {
@@ -94,6 +96,7 @@
             display: flex;
             flex-direction: column;
             gap: 12px;
+            height: 100%;
             position: relative;
             transition: transform 0.2s, border-color 0.2s;
         }
@@ -118,9 +121,8 @@
         }
 
         .card-category {
-            font-size: 11px;
+            font-size: 11.5px;
             color: #787b86;
-            text-transform: uppercase;
             margin-top: 2px;
         }
 
@@ -185,12 +187,13 @@
             }
 
         .tf-duration {
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: 600;
             color: #ef5350;
             background: rgba(239, 83, 80, 0.1);
             padding: 2px 4px;
             border-radius: 3px;
+            white-space: nowrap;
         }
 
         .card-action {
@@ -279,7 +282,7 @@
         <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
             <div class="filter-group">
                 <button class="filter-btn active" data-filter="all">Tümü</button>
-                <button class="filter-btn" data-filter="squeezed">🔥 Sıkışanlar</button>
+                <button class="filter-btn" data-filter="squeezed" style="display:inline-flex; align-items:center; gap:5px;"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Sıkışanlar</button>
                 <button class="filter-btn" data-filter="Forex">Forex</button>
                 <button class="filter-btn" data-filter="Metals">Metaller</button>
                 <button class="filter-btn" data-filter="Crypto">Kripto</button>
@@ -291,11 +294,11 @@
                     <span>Nedir?</span>
                 </button>
                 <div class="info-hint-popover">
-                    <h4>🎯 Volatilite Sıkışması (Squeeze) Nedir?</h4>
+                    <h4>Volatilite Sıkışması (Squeeze) Nedir?</h4>
                     <p>Piyasalar yüksek ve düşük volatilite döngüleri arasında hareket eder. Bu tarayıcı, fiyatın dar bir banda sıkışarak sert bir kırılıma (patlamaya) hazırlandığı pariteleri otomatik tespit eder.</p>
                     <ul>
                         <li><strong>% Oranı:</strong> Güncel Bollinger Band genişliğinin son 100 mumluk ortalamasına oranıdır. <strong>%50 ve altı</strong> aktif sıkışma sayılır.</li>
-                        <li><strong>⏳ Mum Süresi:</strong> Sıkışmanın kesintisiz kaç mumdur sürdüğünü gösterir; süre uzadıkça biriken enerji artar.</li>
+                        <li><strong>Bar Süresi:</strong> Sıkışmanın kesintisiz kaç mumdur sürdüğünü gösterir; süre uzadıkça biriken enerji artar.</li>
                         <li><strong>MTF (Çoklu Zaman Dilimi):</strong> 1W, 1D, 4H ve 1H grafiklerin aynı anda sıkıştığı piyasalar listenin en üstünde sıralanır.</li>
                     </ul>
                 </div>
@@ -311,7 +314,7 @@
 
     <footer class="terminal-footer">
         <div class="footer-disclaimer">
-            <span>⚠️</span>
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             <span><strong>Yasal Uyarı:</strong> Bu platformda sunulan grafik, veri ve analizler yalnızca bilgilendirme amaçlıdır; <strong>yatırım tavsiyesi değildir.</strong></span>
         </div>
         <div class="footer-meta">
@@ -372,7 +375,7 @@
 
                 let badgeHtml = `<span class="badge badge-normal">NORMAL</span>`;
                 if (squeezedCount >= 2) {
-                    badgeHtml = `<span class="badge badge-hot">🔥 ${squeezedCount}/4 MTF SIKIŞMA</span>`;
+                    badgeHtml = `<span class="badge badge-hot">${squeezedCount}/4 MTF SIKIŞMA</span>`;
                 } else if (squeezedCount === 1) {
                     badgeHtml = `<span class="badge badge-hot">SIKIŞMA</span>`;
                 }
@@ -388,9 +391,9 @@
 
                     let durationHtml = "";
                     if (squeezeDuration > 0) {
-                        durationHtml = `<span class="tf-duration">⏳ ${squeezeDuration} Mumdur</span>`;
+                        durationHtml = `<span class="tf-duration">${squeezeDuration} bar</span>`;
                     } else {
-                        durationHtml = `<span style="font-size:10px; color:#363c4e;">-</span>`;
+                        durationHtml = `<span style="font-size:9.5px; color:#363c4e;">-</span>`;
                     }
 
                     return `
@@ -407,7 +410,7 @@
                             <div class="card-header">
                                 <div>
                                     <div class="card-title">${sym}</div>
-                                    <div class="card-category">${nm}</div>
+                                    <div class="card-category" lang="en">${nm}</div>
                                 </div>
                                 ${badgeHtml}
                             </div>
@@ -417,7 +420,7 @@
                             </div>
 
                             <div class="card-action">
-                                <a href="/index.html?symbol=${sym}" class="btn-trade">Grafikte İncele ➔</a>
+                                <a href="/index.html?symbol=${sym}" class="btn-trade" style="display:inline-flex; align-items:center; gap:5px;">Grafikte İncele <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></a>
                             </div>
                         </div>
                     `;

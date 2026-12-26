@@ -525,7 +525,7 @@ public class AiMacroService
         var squeezedTfs = pairSqueeze?.Timeframes.Where(t => t.IsSqueezed).Select(t => $"{t.Timeframe} (%{t.SqueezePercent})").ToList() ?? new List<string>();
 
         string squeezeTone = squeezedCount >= 2 ? "warning" : (squeezedCount == 1 ? "warning" : "neutral");
-        string squeezeBadge = squeezedCount >= 2 ? $"🔥 {squeezedCount}/4 MTF Sıkışma" : (squeezedCount == 1 ? "Sıkışma Aktif" : "Normal Volatilite");
+        string squeezeBadge = squeezedCount >= 2 ? $"{squeezedCount}/4 MTF Sıkışma" : (squeezedCount == 1 ? "Sıkışma Aktif" : "Normal Volatilite");
         string squeezeHeadline = squeezedCount > 0
             ? $"Sıkışan Periyotlar: {string.Join(", ", squeezedTfs)}"
             : $"En dar bant genişliği: %{minSqzPct:F1} (eşik: %50)";
@@ -567,19 +567,19 @@ public class AiMacroService
         else { regimeLabel = "Dengeli / Kararsız Makro Rejim"; regimeTone = "neutral"; }
 
         string volatilityAlert = (squeezedCount > 0 && events.Count > 0)
-            ? $"⚡ Yüksek Volatilite Uyarısı: {squeezedCount} zaman diliminde sıkışma + {events.Count} yüksek etkili makro veri çakışıyor."
+            ? $"Yüksek Volatilite Uyarısı: {squeezedCount} zaman diliminde sıkışma + {events.Count} yüksek etkili makro veri çakışıyor."
             : squeezedCount > 0
-                ? $"🔥 Teknik Sıkışma Mevcut: {squeezedCount} zaman diliminde bant daralması izleniyor."
+                ? $"Teknik Sıkışma Mevcut: {squeezedCount} zaman diliminde bant daralması izleniyor."
                 : events.Count > 0
-                    ? $"📅 Veri Odaklı Volatilite: Yaklaşan {events.Count} yüksek etkili makro açıklama takip edilmeli."
-                    : "🛡️ Düşük/Normal Volatilite Rejimi: Olağan dışı sıkışma veya yoğun veri baskısı yok.";
+                    ? $"Veri Odaklı Volatilite: Yaklaşan {events.Count} yüksek etkili makro açıklama takip edilmeli."
+                    : "Düşük/Normal Volatilite Rejimi: Olağan dışı sıkışma veya yoğun veri baskısı yok.";
 
         var pillars = new List<MacroPillarDto>
         {
             new() { Key = "cot", Title = "1. COT Kurumsal Ayrışma", Badge = cotBadge, Tone = cotTone, Headline = cotHeadline, Detail = cotDetail, ScorePercent = cotBarPct },
             new() { Key = "seasonality", Title = "2. Mevsimsellik Döngüsü", Badge = seasonalBadge, Tone = seasonalTone, Headline = seasonalHeadline, Detail = seasonal.Summary, ScorePercent = seasonalBarPct },
             new() { Key = "squeeze", Title = "3. Volatilite Sıkışması", Badge = squeezeBadge, Tone = squeezeTone, Headline = squeezeHeadline, Detail = squeezeDetail, ScorePercent = Math.Round(Math.Clamp(100.0 - minSqzPct, 0, 100), 0) },
-            new() { Key = "sentiment", Title = "4. Momentum & Sentiment", Badge = wprBadge, Tone = wprTone, Headline = wprHeadline, Detail = wprDetail, ScorePercent = Math.Round(Math.Clamp(100.0 + wpr, 0, 100), 0) },
+            new() { Key = "sentiment", Title = "4. Momentum & Piyasa Algısı", Badge = wprBadge, Tone = wprTone, Headline = wprHeadline, Detail = wprDetail, ScorePercent = Math.Round(Math.Clamp(100.0 + wpr, 0, 100), 0) },
             new() { Key = "calendar", Title = "5. Ekonomik Takvim", Badge = calBadge, Tone = calTone, Headline = calHeadline, Detail = calDetail }
         };
 
@@ -642,7 +642,7 @@ public class AiMacroService
   <p><b>Genel Makro Resim ({symbol}):</b> Platformdaki 5 bağımsız veri katmanı (CFTC COT, 20 yıllık Mevsimsellik, Çoklu Zaman Dilimi Bollinger Sıkışması, Williams %R ve Ekonomik Takvim) bir araya getirildiğinde <b>{symbol}</b> için bileşik makro uyum skoru <b>{scoreSign}{score} / 100</b> ile <b>{regimeLabel}</b> bölgesinde ölçülmektedir.</p>
   <p><b>Kurumsal Akış &amp; Mevsimsel Arka Plan:</b> {cotDetail} Tarihsel döngü tarafında ise: {seasonalSummary}</p>
   <p><b>Volatilite &amp; Katalizör Değerlendirmesi:</b> {volatilityAlert} {squeezeDetail} Momentum cephesinde {wprDetail.ToLowerInvariant()} Takvim tarafında: {calDetail}</p>
-  <p class='disclaimer-note'>⚠️ Bu özet tamamen platformdaki istatistiksel ve makroekonomik verilerin algoritmik sentezidir; <b>yatırım tavsiyesi değildir!</b></p>
+  <p class='disclaimer-note'>Yasal Uyarı: Bu özet tamamen platformdaki istatistiksel ve makroekonomik verilerin algoritmik sentezidir; <b>yatırım tavsiyesi değildir.</b></p>
 </div>";
     }
 
@@ -665,7 +665,7 @@ public class AiMacroService
             return null;
         }
 
-        string cacheKey = $"GEMINI_MACRO_HTML_V2_{symbol}";
+        string cacheKey = $"GEMINI_MACRO_HTML_V3_{symbol}";
         if (_cache.TryGetValue(cacheKey, out string? cachedHtml) && !string.IsNullOrWhiteSpace(cachedHtml))
         {
             return cachedHtml;
@@ -686,7 +686,7 @@ Sadece temiz HTML kullan (div, p, b). Markdown (```html vb.) KULLANMA.
 KESİN KURALLAR:
 1. ASLA yatırım tavsiyesi, al/sat sinyali veya aksiyon planı verme.
 2. Yalnızca mevcut verilerin birbiriyle uyumunu veya ayrışmasını objektif olarak sentezle.
-3. En sona mutlaka '<p class=""disclaimer-note"">⚠️ Bu özet bilgilendirme amaçlıdır; <b>yatırım tavsiyesi değildir!</b></p>' ekle.
+3. En sona mutlaka '<p class=""disclaimer-note"">Yasal Uyarı: Bu özet bilgilendirme amaçlıdır; <b>yatırım tavsiyesi değildir.</b></p>' ekle.
 
 CANLI VERİLER ({symbol}):
 - Bileşik Makro Skor: {confluenceScore}/100 ({regimeLabel})

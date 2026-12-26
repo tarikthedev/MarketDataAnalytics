@@ -13,6 +13,19 @@ Döviz (FX), kıymetli madenler, kripto ve ABD endeksleri için canlı mum veris
 
 ---
 
+## Ekran Görüntüleri
+
+**Canlı Piyasa Grafiği (EURUSD 1D – CME Futures OHLC)**
+![Canlı Piyasa Grafiği](docs/screenshots/live-chart.png)
+
+**COT Kurumsal Pozisyon Analizi**
+![COT Kurumsal Pozisyon Analizi](docs/screenshots/cot-analysis.png)
+
+**5 Sütunlu Hibrit Makro Sentez Motoru**
+![5 Sütunlu Makro Sentez Motoru](docs/screenshots/macro-synthesis.png)
+
+---
+
 ## Özellikler
 
 ### 1. Canlı Piyasa Grafiği (`/index.html`)

@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mevsimsellik & Kesişim Analizi</title>
-    <link rel="stylesheet" href="/css/navbar.css?v=5">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="stylesheet" href="/css/navbar.css?v=6">
     <link rel="stylesheet" href="/css/info-hint.css?v=5">
     <script src="/js/info-hint.js?v=5" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -156,13 +158,41 @@
             font-weight: 500;
         }
 
-            .tf-cb input {
+            .tf-cb input[type="checkbox"] {
+                appearance: none;
+                -webkit-appearance: none;
                 cursor: pointer;
-                accent-color: #2962ff;
                 width: 16px;
                 height: 16px;
                 margin: 0;
+                border-radius: 4px;
+                background: #131722;
+                border: 1.5px solid #363c4e;
+                position: relative;
+                transition: background 0.16s ease, border-color 0.16s ease;
+                flex-shrink: 0;
             }
+
+                .tf-cb input[type="checkbox"]:hover {
+                    border-color: #5b647d;
+                }
+
+                .tf-cb input[type="checkbox"]:checked {
+                    background: #2962ff;
+                    border-color: #2962ff;
+                }
+
+                    .tf-cb input[type="checkbox"]:checked::after {
+                        content: "";
+                        position: absolute;
+                        left: 4.5px;
+                        top: 1.5px;
+                        width: 4px;
+                        height: 8px;
+                        border: solid #ffffff;
+                        border-width: 0 2px 2px 0;
+                        transform: rotate(45deg);
+                    }
 
             .tf-cb:last-child {
                 margin-right: 0;
@@ -442,7 +472,7 @@
                 <span>Nedir?</span>
             </button>
             <div class="info-hint-popover">
-                <h4>📆 Mevsimsellik (Seasonality) Nedir?</h4>
+                <h4>Mevsimsellik (Seasonality) Nedir?</h4>
                 <p>Bir finansal varlığın son <strong>5, 10 ve 20 yılda</strong> yılın aynı dönemlerinde ortalama nasıl performans gösterdiğini (% YTD getiri) gösteren istatistiksel döngü analizidir.</p>
                 <ul>
                     <li><strong>Renkli Bölgeler (Kesişim):</strong> Seçilen tüm yılların aynı anda yükseliş (yeşil) veya düşüş (kırmızı) eğiliminde olduğu yüksek olasılıklı tarih aralıklarını vurgular.</li>
@@ -478,7 +508,7 @@
         </div>
 
         <div class="confluence-panel">
-            <h3>🔥 Algoritmik Fırsat Aralıkları</h3>
+            <h3 class="inline-heading" style="width:100%;"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Algoritmik Fırsat Aralıkları</span></h3>
             <!-- EKLENEN YENİ UYARI BANNERI -->
             <div id="currentStatusBanner" style="padding: 10px; margin-bottom: 15px; border-radius: 6px; text-align: center; font-size: 14px; font-weight: bold; background: rgba(255,255,255,0.05); color:#787b86;">
                 Durum Taranıyor...
@@ -493,7 +523,7 @@
 
     <footer class="terminal-footer">
         <div class="footer-disclaimer">
-            <span>⚠️</span>
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             <span><strong>Yasal Uyarı:</strong> Bu platformda sunulan grafik, veri ve analizler yalnızca bilgilendirme amaçlıdır; <strong>yatırım tavsiyesi değildir.</strong></span>
         </div>
         <div class="footer-meta">
@@ -638,7 +668,7 @@
                         const prevColor = banner.style.color;
                         banner.style.background = "rgba(255, 152, 0, 0.15)";
                         banner.style.color = "#ff9800";
-                        banner.innerHTML = "⚠️ Kesişim hesabı için en az 2 periyot seçili olmalıdır.";
+                        banner.innerHTML = "Kesişim hesabı için en az 2 periyot seçili olmalıdır.";
                         setTimeout(() => {
                             banner.style.background = prevBg;
                             banner.style.color = prevColor;
@@ -719,7 +749,7 @@
                     banner.style.background = bg;
                     banner.style.color = color;
                     banner.style.border = `1px solid ${color}`;
-                    banner.innerHTML = `⚠️ DİKKAT: Şu an aktif bir ${turkceBias} fırsatı bölgesindeyiz!`;
+                    banner.innerHTML = `DİKKAT: Şu an aktif bir ${turkceBias} fırsatı bölgesindeyiz.`;
                 } else {
                     banner.style.background = "rgba(255,255,255,0.05)";
                     banner.style.color = "#787b86";
@@ -1040,7 +1070,9 @@
             }
             confluences.forEach(conf => {
                 const colorClass = conf.bias === "Bullish" ? "Bullish" : "Bearish";
-                const icon = conf.bias === "Bullish" ? "📈" : "📉";
+                const icon = conf.bias === "Bullish"
+                    ? `<svg class="ui-icon ui-icon-sm" style="color:#26a69a;" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>`
+                    : `<svg class="ui-icon ui-icon-sm" style="color:#ef5350;" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>`;
 
                 const turkceBias = conf.bias === "Bullish" ? "Yükseliş" : "Düşüş";
 
@@ -1049,7 +1081,7 @@
                 const colorHex = conf.bias === "Bullish" ? "#26a69a" : "#ef5350";
                 list.innerHTML += `
                         <div class="conf-item ${colorClass}">
-                            <strong>${icon} ${dateText} (${turkceBias})</strong>
+                            <strong class="inline-heading" style="display:flex; gap:6px;">${icon}<span>${dateText} (${turkceBias})</span></strong>
                             <span style="color:${colorHex}; font-weight:600; margin-bottom:2px;">${conf.details}</span>
                             <span style="font-size:11px; color:#787b86;">Trend Tutarlılığı: %${conf.consistency || 0}</span>
                         </div>`;
