@@ -70,7 +70,9 @@ public class MarketService : IMarketService
             result = AggregateToMonthly(result);
         }
 
-        _cache.Set(cacheKey, result, TimeSpan.FromSeconds(30));
+        // Canlı polling istekleri (limit <= 5) için kısa 3 sn önbellek, geçmiş yüklemeler için 30 sn
+        TimeSpan ttl = limit <= 5 ? TimeSpan.FromSeconds(3) : TimeSpan.FromSeconds(30);
+        _cache.Set(cacheKey, result, ttl);
 
         return result;
     }

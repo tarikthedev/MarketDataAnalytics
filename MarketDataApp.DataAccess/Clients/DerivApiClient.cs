@@ -241,58 +241,92 @@ public class DerivApiClient : IMarketApiClient
         }
     }
 
+    private static readonly string[] BinanceKlineEndpoints =
+    {
+        // Resmi global public piyasa verisi mirror'u (ABD/Render sunucularında geo-block yemez)
+        "https://data-api.binance.vision/api/v3/klines",
+        "https://api.binance.com/api/v3/klines"
+    };
+
     private async Task<List<CandleStick>> FetchCandlesFromBinanceAsync(string symbol, string interval, int limit)
     {
         string binanceInterval = MapToBinanceInterval(interval);
-        int fetchLimit = Math.Clamp(limit > 0 ? limit : 500, 1, 1000);
-        string url = $"https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval={binanceInterval}&limit={fetchLimit}";
-
-        try
+        string lowerInterval = interval.ToLowerInvariant();
+        int bucketSeconds = lowerInterval switch
         {
-            var responseJson = await _httpClient.GetStringAsync(url);
-            using var document = JsonDocument.Parse(responseJson);
-            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            "2m" => 120,
+            "10m" => 600,
+            _ => 0
+        };
+
+        int desiredLimit = limit > 0 ? limit : 500;
+        int fetchLimit = Math.Clamp(bucketSeconds > 0 ? desiredLimit * 2 : desiredLimit, 1, 1000);
+        int granularity = GetGranularitySeconds(interval);
+
+        foreach (string endpoint in BinanceKlineEndpoints)
+        {
+            string url = $"{endpoint}?symbol=BTCUSDT&interval={binanceInterval}&limit={fetchLimit}";
+
+            try
             {
-                return new List<CandleStick>();
-            }
-
-            var candles = new List<CandleStick>();
-            int granularity = GetGranularitySeconds(interval);
-
-            foreach (var item in document.RootElement.EnumerateArray())
-            {
-                if (item.GetArrayLength() < 6) continue;
-
-                long openTimeMs = item[0].GetInt64();
-                DateTime openTime = DateTimeOffset.FromUnixTimeMilliseconds(openTimeMs).UtcDateTime;
-
-                if (decimal.TryParse(item[1].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var open) &&
-                    decimal.TryParse(item[2].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var high) &&
-                    decimal.TryParse(item[3].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var low) &&
-                    decimal.TryParse(item[4].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var close) &&
-                    decimal.TryParse(item[5].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var volume))
+                var responseJson = await _httpClient.GetStringAsync(url);
+                using var document = JsonDocument.Parse(responseJson);
+                if (document.RootElement.ValueKind != JsonValueKind.Array)
                 {
-                    candles.Add(new CandleStick
-                    {
-                        Symbol = symbol,
-                        Interval = interval,
-                        OpenTime = openTime,
-                        CloseTime = openTime.AddSeconds(granularity),
-                        OpenPrice = open,
-                        HighPrice = high,
-                        LowPrice = low,
-                        ClosePrice = close,
-                        Volume = volume
-                    });
+                    continue;
                 }
-            }
 
-            return candles.OrderBy(x => x.OpenTime).ToList();
+                var candles = new List<CandleStick>();
+                foreach (var item in document.RootElement.EnumerateArray())
+                {
+                    if (item.GetArrayLength() < 6) continue;
+
+                    long openTimeMs = item[0].GetInt64();
+                    DateTime openTime = DateTimeOffset.FromUnixTimeMilliseconds(openTimeMs).UtcDateTime;
+
+                    if (decimal.TryParse(item[1].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var open) &&
+                        decimal.TryParse(item[2].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var high) &&
+                        decimal.TryParse(item[3].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var low) &&
+                        decimal.TryParse(item[4].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var close) &&
+                        decimal.TryParse(item[5].GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var volume))
+                    {
+                        candles.Add(new CandleStick
+                        {
+                            Symbol = symbol,
+                            Interval = interval,
+                            OpenTime = openTime,
+                            CloseTime = openTime.AddSeconds(granularity),
+                            OpenPrice = open,
+                            HighPrice = high,
+                            LowPrice = low,
+                            ClosePrice = close,
+                            Volume = volume
+                        });
+                    }
+                }
+
+                if (candles.Count == 0) continue;
+
+                candles = candles.OrderBy(x => x.OpenTime).ToList();
+                if (bucketSeconds > 0)
+                {
+                    candles = AggregateCandles(candles, symbol, interval, bucketSeconds);
+                }
+
+                if (limit > 0 && candles.Count > limit)
+                {
+                    candles = candles.Skip(candles.Count - limit).ToList();
+                }
+
+                return candles;
+            }
+            catch
+            {
+                // Bir sonraki resmi Binance endpoint'ini dene
+            }
         }
-        catch
-        {
-            return new List<CandleStick>();
-        }
+
+        return new List<CandleStick>();
     }
 
     private async Task<List<CandleStick>> TryFetchFromDerivAsync(string symbol, string interval, int limit)
@@ -477,11 +511,13 @@ public class DerivApiClient : IMarketApiClient
             // Olası tekil bozuk flat mumları (ör. SI=F) güvenle onar
             RepairFlatOpenCandles(candles);
 
-            // Yahoo Finance 2h / 4h / 8h gibi ara zaman dilimlerini doğrudan desteklemez (60m döner).
-            // Doğru mumları elde etmek için 60m verisini hedef zaman dilimine birleştir.
-            if (bucketSeconds > 0 && candles.Count > 0)
+            // Tüm gün içi zaman dilimlerini (1m..8h) tam periyot sınırlarına hizala ve birleştir.
+            // Yahoo Finance'in son canlı tick için :15/:25/:29 saniyeli ekstra mum göndermesini engeller.
+            bool isIntraday = interval != "1M" && !string.Equals(interval, "1d", StringComparison.OrdinalIgnoreCase) && !string.Equals(interval, "1w", StringComparison.OrdinalIgnoreCase);
+            int targetBucket = bucketSeconds > 0 ? bucketSeconds : (isIntraday ? granularity : 0);
+            if (targetBucket > 0 && candles.Count > 0)
             {
-                candles = AggregateCandles(candles, symbol, interval, bucketSeconds);
+                candles = AggregateCandles(candles, symbol, interval, targetBucket);
             }
 
             if (limit > 0 && candles.Count > limit)

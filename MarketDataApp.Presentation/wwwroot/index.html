@@ -665,7 +665,7 @@
             }
             return date.toLocaleString('tr-TR', {
                 day: 'numeric', month: 'short', year: 'numeric',
-                hour: '2-digit', minute: '2-digit', second: '2-digit',
+                hour: '2-digit', minute: '2-digit',
                 hour12: false,
                 timeZone: tz === 'local' ? undefined : tz
             });
@@ -814,6 +814,28 @@
             }
         }
 
+        function normalizeAndMergeCandles(rawList, interval) {
+            const byBucket = new Map();
+            const sorted = [...rawList].sort((a, b) => Number(a.time) - Number(b.time));
+            for (const c of sorted) {
+                const bucketTime = getCandleBucketTime(Number(c.time), interval);
+                const open = Number(c.open);
+                const high = Number(c.high);
+                const low = Number(c.low);
+                const close = Number(c.close);
+
+                if (!byBucket.has(bucketTime)) {
+                    byBucket.set(bucketTime, { time: bucketTime, open, high, low, close });
+                } else {
+                    const existing = byBucket.get(bucketTime);
+                    existing.high = Math.max(existing.high, high);
+                    existing.low = Math.min(existing.low, low);
+                    existing.close = close;
+                }
+            }
+            return Array.from(byBucket.values()).sort((a, b) => a.time - b.time);
+        }
+
         async function loadHistoricalCandles(symbol, interval, reqId) {
             const loadingEl = document.getElementById("chartLoading");
             if (loadingEl) loadingEl.classList.remove("hidden");
@@ -831,15 +853,7 @@
                     return false;
                 }
 
-                data.sort((a, b) => Number(a.time) - Number(b.time));
-
-                const formattedData = data.map(c => ({
-                    time: Number(c.time),
-                    open: Number(c.open),
-                    high: Number(c.high),
-                    low: Number(c.low),
-                    close: Number(c.close)
-                }));
+                const formattedData = normalizeAndMergeCandles(data, interval);
 
                 candleSeries.setData(formattedData);
                 currentCandle = { ...formattedData[formattedData.length - 1] };
@@ -923,17 +937,38 @@
                     const data = await res.json();
                     if (reqId !== activeMarketRequestId) return;
                     if (Array.isArray(data) && data.length > 0) {
-                        const latest = data[data.length - 1];
-                        const candle = {
-                            time: Number(latest.time),
-                            open: Number(latest.open),
-                            high: Number(latest.high),
-                            low: Number(latest.low),
-                            close: Number(latest.close)
-                        };
-                        currentCandle = candle;
-                        candleSeries.update(candle);
-                        updateOhlcLegend(candle);
+                        const incoming = normalizeAndMergeCandles(data, currentInterval);
+                        for (const bar of incoming) {
+                            if (currentCandle && bar.time < currentCandle.time) {
+                                continue;
+                            }
+                            let nextCandle;
+                            if (currentCandle && bar.time === currentCandle.time) {
+                                // Tek tick'lik düz mum geldiyse mevcut gövdeyi bozmadan birleştir; gerçek OHLC geldiyse doğrudan güncelle
+                                if (bar.high === bar.low) {
+                                    nextCandle = {
+                                        time: bar.time,
+                                        open: currentCandle.open,
+                                        high: Math.max(currentCandle.high, bar.high),
+                                        low: Math.min(currentCandle.low, bar.low),
+                                        close: bar.close
+                                    };
+                                } else {
+                                    nextCandle = {
+                                        time: bar.time,
+                                        open: bar.open,
+                                        high: Math.max(currentCandle.high, bar.high),
+                                        low: Math.min(currentCandle.low, bar.low),
+                                        close: bar.close
+                                    };
+                                }
+                            } else {
+                                nextCandle = bar;
+                            }
+                            currentCandle = nextCandle;
+                            candleSeries.update(nextCandle);
+                            updateOhlcLegend(nextCandle);
+                        }
                         setLiveStatus(status ? status.reason : "Seans Açık", currentInterval);
                     }
                 } catch { }
