@@ -75,6 +75,26 @@ public class MarketService : IMarketService
         return result;
     }
 
+    public async Task<MarketStatusDto> GetMarketStatusAsync(string symbol)
+    {
+        string normalized = symbol.ToUpperInvariant();
+        string cacheKey = $"MARKET_STATUS_{normalized}";
+
+        return await _cache.GetOrCreateAsync(cacheKey, async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60);
+            return await _apiClient.GetMarketStatusAsync(normalized);
+        }) ?? new MarketStatusDto
+        {
+            Symbol = normalized,
+            IsOpen = false,
+            State = "closed",
+            Label = "Piyasa Kapalı",
+            Reason = "Durum Alınamadı",
+            Source = "Market OHLC"
+        };
+    }
+
     // HAFTALIK BİRLEŞTİRME (Pazartesi 00:00 UTC başlangıçlı)
     private List<CandleStickDTO> AggregateToWeekly(List<CandleStickDTO> dailyCandles)
     {

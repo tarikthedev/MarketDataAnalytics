@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using MarketDataApp.Core.DTOs;
 using MarketDataApp.Core.Entities;
 using MarketDataApp.Core.Interfaces;
 
@@ -68,6 +69,176 @@ public class DerivApiClient : IMarketApiClient
 
         // 3. Fallback: Yahoo Finance REST API + Bozuk FX Open=Close mum onarımı + gerçek 2h/4h/8h birleştirme
         return await FetchCandlesFromYahooAsync(normalizedSymbol, interval, limit);
+    }
+
+    public async Task<MarketStatusDto> GetMarketStatusAsync(string symbol)
+    {
+        string sym = symbol.ToUpperInvariant();
+        string source = sym switch
+        {
+            "BTCUSD" => "Binance Live",
+            "R_100" => "Deriv 7/24",
+            "EURUSD" or "GBPUSD" or "USDJPY" or "AUDUSD" or "NZDUSD" or "USDCAD" or "USDCHF" => "CME Futures OHLC",
+            "XAUUSD" or "XAGUSD" => "COMEX Futures",
+            "US500" or "USTECH" => "US Index",
+            _ => "Market OHLC"
+        };
+
+        DateTime utcNow = DateTime.UtcNow;
+
+        // 7/24 çalışan piyasalar
+        if (sym is "BTCUSD" or "R_100")
+        {
+            return new MarketStatusDto
+            {
+                Symbol = sym,
+                IsOpen = true,
+                State = "open",
+                Label = "Canlı",
+                Reason = "7/24 Piyasa",
+                Source = source,
+                LastTickUtc = utcNow
+            };
+        }
+
+        // ABD Doğu Saati (ET) — Windows ve Linux Docker ile uyumlu
+        DateTime nyNow = ConvertToEasternTime(utcNow);
+        bool isUsIndex = sym is "US500" or "USTECH";
+
+        // 1. Deterministik hafta sonu / seans dışı / günlük bakım arası kontrolü
+        if (isUsIndex)
+        {
+            if (nyNow.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            {
+                return BuildClosedStatus(sym, source, "Hafta Sonu", null);
+            }
+
+            TimeSpan nyTime = nyNow.TimeOfDay;
+            if (nyTime < new TimeSpan(9, 30, 0) || nyTime >= new TimeSpan(16, 0, 0))
+            {
+                return BuildClosedStatus(sym, source, "Seans Dışı", null);
+            }
+        }
+        else
+        {
+            // CME Globex FX & Emtia: Cuma 17:00 ET – Pazar 17:00 ET hafta sonu kapalı
+            if (nyNow.DayOfWeek == DayOfWeek.Saturday ||
+                (nyNow.DayOfWeek == DayOfWeek.Friday && nyNow.Hour >= 17) ||
+                (nyNow.DayOfWeek == DayOfWeek.Sunday && nyNow.Hour < 17))
+            {
+                return BuildClosedStatus(sym, source, "Hafta Sonu", null);
+            }
+
+            // Günlük bakım arası: Pazar–Perşembe 17:00–17:59 ET
+            if (nyNow.Hour == 17)
+            {
+                return BuildClosedStatus(sym, source, "Günlük Ara", null);
+            }
+        }
+
+        // 2. Resmi tatil ve yarım gün erken kapanış kontrolü (Yahoo Finance hafif meta verisi ile)
+        DateTime? lastTickUtc = null;
+        try
+        {
+            var (yahooSymbol, _) = MapToYahooSymbol(sym);
+            string url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooSymbol)}?interval=1d&range=5d";
+            string json = await _httpClient.GetStringAsync(url);
+
+            using var doc = JsonDocument.Parse(json);
+            var chart = doc.RootElement.GetProperty("chart");
+            if (chart.TryGetProperty("result", out var resultArr) &&
+                resultArr.ValueKind == JsonValueKind.Array &&
+                resultArr.GetArrayLength() > 0 &&
+                resultArr[0].TryGetProperty("meta", out var meta))
+            {
+                if (meta.TryGetProperty("regularMarketTime", out var rmtProp) && rmtProp.ValueKind == JsonValueKind.Number)
+                {
+                    lastTickUtc = DateTimeOffset.FromUnixTimeSeconds(rmtProp.GetInt64()).UtcDateTime;
+                }
+
+                if (isUsIndex)
+                {
+                    if (meta.TryGetProperty("currentTradingPeriod", out var ctp) &&
+                        ctp.TryGetProperty("regular", out var reg))
+                    {
+                        if (reg.TryGetProperty("end", out var endProp) && endProp.ValueKind == JsonValueKind.Number)
+                        {
+                            DateTime regEndUtc = DateTimeOffset.FromUnixTimeSeconds(endProp.GetInt64()).UtcDateTime;
+                            if (utcNow > regEndUtc)
+                            {
+                                return BuildClosedStatus(sym, source, "Tatil / Seans Kapalı", lastTickUtc);
+                            }
+                        }
+
+                        if (reg.TryGetProperty("start", out var startProp) && startProp.ValueKind == JsonValueKind.Number)
+                        {
+                            DateTime regStartUtc = DateTimeOffset.FromUnixTimeSeconds(startProp.GetInt64()).UtcDateTime;
+                            if (utcNow < regStartUtc)
+                            {
+                                return BuildClosedStatus(sym, source, "Tatil / Seans Kapalı", lastTickUtc);
+                            }
+                        }
+                    }
+
+                    if (lastTickUtc.HasValue && (utcNow - lastTickUtc.Value) > TimeSpan.FromMinutes(35))
+                    {
+                        return BuildClosedStatus(sym, source, "Tatil / Seans Kapalı", lastTickUtc);
+                    }
+                }
+                else
+                {
+                    // CME Globex açıkken sürekli tick üretir (Yahoo ~10-15 dk gecikmeli).
+                    // 45 dk'dan eski son tick resmi tatil veya yarım gün erken kapanış anlamına gelir.
+                    if (lastTickUtc.HasValue && (utcNow - lastTickUtc.Value) > TimeSpan.FromMinutes(45))
+                    {
+                        return BuildClosedStatus(sym, source, "Tatil / Seans Kapalı", lastTickUtc);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Meta verisi geçici olarak alınamazsa deterministik seans sonucunu kullan
+        }
+
+        return new MarketStatusDto
+        {
+            Symbol = sym,
+            IsOpen = true,
+            State = "open",
+            Label = "Canlı",
+            Reason = "Seans Açık",
+            Source = source,
+            LastTickUtc = lastTickUtc
+        };
+    }
+
+    private static MarketStatusDto BuildClosedStatus(string symbol, string source, string reason, DateTime? lastTickUtc)
+    {
+        return new MarketStatusDto
+        {
+            Symbol = symbol,
+            IsOpen = false,
+            State = "closed",
+            Label = "Piyasa Kapalı",
+            Reason = reason,
+            Source = source,
+            LastTickUtc = lastTickUtc
+        };
+    }
+
+    private static DateTime ConvertToEasternTime(DateTime utcNow)
+    {
+        try
+        {
+            var tz = TimeZoneInfo.FindSystemTimeZoneById(
+                OperatingSystem.IsWindows() ? "Eastern Standard Time" : "America/New_York");
+            return TimeZoneInfo.ConvertTimeFromUtc(utcNow, tz);
+        }
+        catch
+        {
+            return utcNow.AddHours(-5);
+        }
     }
 
     private async Task<List<CandleStick>> FetchCandlesFromBinanceAsync(string symbol, string interval, int limit)

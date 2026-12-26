@@ -41,4 +41,23 @@ public class MarketController : ControllerBase
                 });
         }
     }
+
+    [HttpGet("status")]
+    public async Task<IActionResult> GetMarketStatus([FromQuery] string symbol)
+    {
+        if (string.IsNullOrWhiteSpace(symbol))
+        {
+            return BadRequest(new { error = "Symbol gerekli." });
+        }
+
+        try
+        {
+            var status = await _marketService.GetMarketStatusAsync(symbol);
+            return Ok(status);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
 }

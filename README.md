@@ -151,6 +151,7 @@ docker run -p 10000:10000 -e GEMINI_API_KEY="OPSİYONEL_ANAHTAR" marketdata-anal
 | Metot | Uç Nokta | Açıklama |
 |---|---|---|
 | `GET` | `/api/market/candles?symbol=EURUSD&interval=1d&limit=500` | Geçmiş ve güncel OHLC mum verileri |
+| `GET` | `/api/market/status?symbol=EURUSD` | Piyasa açık/kapalı, hafta sonu ve tatil seans durumu |
 | `GET` | `/api/cot/overview?weeksAgo=0` | 17 kontrat için CFTC COT skorları ve haftalık değişimler |
 | `GET` | `/api/cot/history/{currency}` | Seçili kontratın haftalık net pozisyon geçmişi |
 | `GET` | `/api/cot/backtest?weeks=10` | COT FX stratejisi geçmiş performans simülasyonu |

@@ -246,10 +246,20 @@
             background-color: #ef5350;
         }
 
-            .dot.connected {
-                background-color: #26a69a;
-                box-shadow: 0 0 6px #26a69a;
-            }
+        .dot.connected {
+            background-color: #26a69a;
+            box-shadow: 0 0 6px #26a69a;
+        }
+
+        .dot.closed {
+            background-color: #f59e0b;
+            box-shadow: none;
+        }
+
+        .status-badge.closed {
+            border-color: rgba(245, 158, 11, 0.35);
+            color: #fbbf24;
+        }
 
         .source-tag {
             font-size: 11px;
@@ -753,29 +763,71 @@
             }
         });
 
-        function setConnectedStatus() {
-            document.getElementById("statusDot").classList.add("connected");
-            document.getElementById("statusText").innerText = "Canlı";
+        function setLiveStatus(reason, interval) {
+            const dot = document.getElementById("statusDot");
+            const badge = dot.closest(".status-badge");
+            const text = document.getElementById("statusText");
+            dot.classList.remove("closed");
+            dot.classList.add("connected");
+            if (badge) {
+                badge.classList.remove("closed");
+                badge.title = reason || "Seans Açık";
+            }
+            const delayNote = (currentSymbol !== "BTCUSD" && currentSymbol !== "R_100" && ["1m", "5m", "15m"].includes(interval))
+                ? " (15dk gecikmeli)"
+                : "";
+            text.innerText = "Canlı" + delayNote;
         }
 
-        function setDisconnectedStatus() {
-            document.getElementById("statusDot").classList.remove("connected");
-            document.getElementById("statusText").innerText = "Koptu";
+        function setClosedStatus(reason) {
+            const dot = document.getElementById("statusDot");
+            const badge = dot.closest(".status-badge");
+            const text = document.getElementById("statusText");
+            dot.classList.remove("connected");
+            dot.classList.add("closed");
+            if (badge) {
+                badge.classList.add("closed");
+                badge.title = reason ? `Piyasa Kapalı — ${reason}` : "Piyasa Kapalı";
+            }
+            text.innerText = reason ? `Piyasa Kapalı · ${reason}` : "Piyasa Kapalı";
         }
 
-        async function loadHistoricalCandles(symbol, interval) {
+        function setDisconnectedStatus(label) {
+            const dot = document.getElementById("statusDot");
+            const badge = dot.closest(".status-badge");
+            const text = document.getElementById("statusText");
+            dot.classList.remove("connected", "closed");
+            if (badge) {
+                badge.classList.remove("closed");
+                badge.title = label || "Bağlantı Koptu";
+            }
+            text.innerText = label || "Koptu";
+        }
+
+        async function fetchMarketStatus(symbol) {
+            try {
+                const res = await fetch(`/api/market/status?symbol=${encodeURIComponent(symbol)}`);
+                if (!res.ok) return null;
+                return await res.json();
+            } catch {
+                return null;
+            }
+        }
+
+        async function loadHistoricalCandles(symbol, interval, reqId) {
             const loadingEl = document.getElementById("chartLoading");
             if (loadingEl) loadingEl.classList.remove("hidden");
 
             const url = `/api/market/candles?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&limit=5000`;
             try {
                 const response = await fetch(url);
+                if (reqId !== activeMarketRequestId) return false;
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
                 const data = await response.json();
+                if (reqId !== activeMarketRequestId) return false;
                 if (!Array.isArray(data) || data.length === 0) {
-                    setDisconnectedStatus();
-                    document.getElementById("statusText").innerText = "Veri Yok";
+                    setDisconnectedStatus("Veri Yok");
                     return false;
                 }
 
@@ -801,46 +853,75 @@
                 });
                 return true;
             } catch (error) {
+                if (reqId !== activeMarketRequestId) return false;
                 console.error("[HISTORY ERROR]", error);
-                setDisconnectedStatus();
-                document.getElementById("statusText").innerText = "Veri Yok";
+                setDisconnectedStatus("Veri Yok");
                 return false;
             } finally {
-                if (loadingEl) loadingEl.classList.add("hidden");
+                if (reqId === activeMarketRequestId && loadingEl) {
+                    loadingEl.classList.add("hidden");
+                }
             }
         }
 
         let livePollingTimer = null;
+        let statusRefreshTimer = null;
+        let activeMarketRequestId = 0;
 
-        function startLiveStream(symbol) {
-            // Önceki socket varsa kapat
+        function clearMarketTimers() {
             if (socket) {
                 try { socket.close(); } catch { }
                 socket = null;
             }
-            // Önceki polling varsa durdur
             if (livePollingTimer) {
                 clearInterval(livePollingTimer);
                 livePollingTimer = null;
             }
-            // Türkiye'de Deriv WebSocket engellendiği için doğrudan REST polling başlat
-            startRestLivePolling(symbol);
+            if (statusRefreshTimer) {
+                clearInterval(statusRefreshTimer);
+                statusRefreshTimer = null;
+            }
         }
 
-        // Canlı fiyat güncelleyici — backend'den kısa aralıklarla son mumu çeker
-        function startRestLivePolling(symbol) {
-            if (livePollingTimer) clearInterval(livePollingTimer);
-            setConnectedStatus();
-            document.getElementById("statusText").innerText = "Canlı";
+        function applyStatusAndPolling(symbol, status, reqId) {
+            if (reqId !== activeMarketRequestId || currentSymbol !== symbol) return;
 
+            const sourceTag = document.getElementById("sourceTag");
+            if (sourceTag && status && status.source) {
+                sourceTag.innerText = status.source;
+            }
+
+            if (livePollingTimer) {
+                clearInterval(livePollingTimer);
+                livePollingTimer = null;
+            }
+            if (statusRefreshTimer) {
+                clearInterval(statusRefreshTimer);
+                statusRefreshTimer = null;
+            }
+
+            if (status && status.isOpen === false) {
+                setClosedStatus(status.reason);
+                // Piyasa kapalıyken 10 sn'lik mum sorgusu yapma; 60 sn'de bir açılış kontrolü yap
+                statusRefreshTimer = setInterval(async () => {
+                    if (reqId !== activeMarketRequestId || currentSymbol !== symbol) return;
+                    const updated = await fetchMarketStatus(symbol);
+                    if (updated && updated.isOpen) {
+                        applyStatusAndPolling(symbol, updated, reqId);
+                    }
+                }, 60000);
+                return;
+            }
+
+            setLiveStatus(status ? status.reason : "Seans Açık", currentInterval);
             livePollingTimer = setInterval(async () => {
-                if (currentSymbol !== symbol) return;
+                if (reqId !== activeMarketRequestId || currentSymbol !== symbol) return;
                 try {
-                    // Her 10 saniyede son 2 mumu çek (Yahoo Finance 15dk gecikmeli ama en güncel veri bu)
                     const url = `/api/market/candles?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(currentInterval)}&limit=2`;
                     const res = await fetch(url);
-                    if (!res.ok) return;
+                    if (reqId !== activeMarketRequestId || !res.ok) return;
                     const data = await res.json();
+                    if (reqId !== activeMarketRequestId) return;
                     if (Array.isArray(data) && data.length > 0) {
                         const latest = data[data.length - 1];
                         const candle = {
@@ -853,48 +934,48 @@
                         currentCandle = candle;
                         candleSeries.update(candle);
                         updateOhlcLegend(candle);
-                        setConnectedStatus();
-                        // Yahoo Finance ücretsiz API forex verilerini 15dk gecikmeli döndürür
-                        const delayNote = ["1m","5m","15m"].includes(currentInterval) ? " (15dk gecikmeli)" : "";
-                        document.getElementById("statusText").innerText = "Canlı" + delayNote;
+                        setLiveStatus(status ? status.reason : "Seans Açık", currentInterval);
                     }
                 } catch { }
-            }, 10000); // 10 saniyede bir güncelle
+            }, 10000);
+
+            // Seans açıkken de her 60 sn'de bir kapanış / tatil kontrolü yap
+            statusRefreshTimer = setInterval(async () => {
+                if (reqId !== activeMarketRequestId || currentSymbol !== symbol) return;
+                const updated = await fetchMarketStatus(symbol);
+                if (updated && updated.isOpen === false) {
+                    applyStatusAndPolling(symbol, updated, reqId);
+                }
+            }, 60000);
         }
 
         async function startMarket() {
+            const symbol = currentSymbol;
             currentInterval = document.getElementById("intervalSelect").value;
+            const reqId = ++activeMarketRequestId;
 
             document.querySelectorAll(".tf-quick-btn").forEach(btn => {
                 btn.classList.toggle("active", btn.dataset.tf === currentInterval);
             });
 
-            if (socket) {
-                try { socket.close(); } catch { }
-                socket = null;
-            }
-            if (livePollingTimer) {
-                clearInterval(livePollingTimer);
-                livePollingTimer = null;
-            }
-
+            clearMarketTimers();
             currentCandle = null;
 
             currentPrecision = 5;
             let minMove = 0.00001;
 
-            if (currentSymbol.includes("JPY") || currentSymbol === "XAGUSD") {
+            if (symbol.includes("JPY") || symbol === "XAGUSD") {
                 currentPrecision = 3;
                 minMove = 0.001;
-            } else if (["BTCUSD", "XAUUSD", "US500", "USTECH", "R_100"].includes(currentSymbol)) {
+            } else if (["BTCUSD", "XAUUSD", "US500", "USTECH", "R_100"].includes(symbol)) {
                 currentPrecision = 2;
                 minMove = 0.01;
             }
 
             const sourceTag = document.getElementById("sourceTag");
             if (sourceTag) {
-                const isCmeFx = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "NZDUSD", "USDCAD", "USDCHF"].includes(currentSymbol);
-                sourceTag.innerText = currentSymbol === "BTCUSD"
+                const isCmeFx = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "NZDUSD", "USDCAD", "USDCHF"].includes(symbol);
+                sourceTag.innerText = symbol === "BTCUSD"
                     ? "Binance Live"
                     : (isCmeFx ? "CME Futures OHLC" : "Market OHLC");
             }
@@ -921,9 +1002,15 @@
                 }
             });
 
-            const historyLoaded = await loadHistoricalCandles(currentSymbol, currentInterval);
+            const [historyLoaded, marketStatus] = await Promise.all([
+                loadHistoricalCandles(symbol, currentInterval, reqId),
+                fetchMarketStatus(symbol)
+            ]);
+
+            if (reqId !== activeMarketRequestId) return;
+
             if (historyLoaded) {
-                startLiveStream(currentSymbol);
+                applyStatusAndPolling(symbol, marketStatus, reqId);
             }
         }
 
