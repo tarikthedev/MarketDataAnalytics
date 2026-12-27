@@ -48,65 +48,198 @@ public class CotService : ICotService
         _httpClient = httpClient;
     }
 
-    /// <summary>
-    /// CFTC normalde Cuma 15:30 ET'de rapor açıklar; ABD resmi tatillerinde ise Pazartesi/Salı gününe sarkabilir.
-    /// Bu pencerede (Cuma 15:00 ET - Salı 19:00 ET) yeni rapor kontrolü sıklaştırılır.
-    /// </summary>
-    public static bool IsInReleaseOrHolidayWindowUtc(DateTime utcNow)
+    private static readonly TimeSpan ReleaseStartEt = new(15, 30, 0);
+    private static readonly TimeSpan ReleaseEndEt = new(19, 0, 0);
+
+    private static TimeZoneInfo GetEasternTimeZone()
     {
-        DateTime easternNow = ConvertToEasternTime(utcNow);
-        return easternNow.DayOfWeek switch
+        try
         {
-            DayOfWeek.Friday => easternNow.Hour >= 15,
-            DayOfWeek.Saturday => true,
-            DayOfWeek.Sunday => true,
-            DayOfWeek.Monday => true,
-            DayOfWeek.Tuesday => easternNow.Hour <= 19,
-            _ => false
-        };
+            return TimeZoneInfo.FindSystemTimeZoneById(
+                OperatingSystem.IsWindows() ? "Eastern Standard Time" : "America/New_York");
+        }
+        catch
+        {
+            return TimeZoneInfo.CreateCustomTimeZone(
+                "ET-Fallback",
+                TimeSpan.FromHours(-5),
+                "Eastern Time (Fallback)",
+                "Eastern Time (Fallback)");
+        }
     }
 
     private static DateTime ConvertToEasternTime(DateTime utcNow)
     {
-        try
+        return TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc), GetEasternTimeZone());
+    }
+
+    private static bool IsWeekendEt(DateTime utcNow)
+    {
+        var day = ConvertToEasternTime(utcNow).DayOfWeek;
+        return day is DayOfWeek.Saturday or DayOfWeek.Sunday;
+    }
+
+    /// <summary>
+    /// CFTC raporları ilgili haftanın Salı gününe tarihlenir ve normalde Cuma 15:30 ET'de yayımlanır.
+    /// Verilen ET zamanına göre yayımlanmış olması beklenen en güncel raporun Salı tarihini döner.
+    /// </summary>
+    private static DateTime GetExpectedReportTuesdayEt(DateTime easternNow)
+    {
+        var d = easternNow.Date;
+        return easternNow.DayOfWeek switch
         {
-            var tz = TimeZoneInfo.FindSystemTimeZoneById(
-                OperatingSystem.IsWindows() ? "Eastern Standard Time" : "America/New_York");
-            return TimeZoneInfo.ConvertTimeFromUtc(utcNow, tz);
-        }
-        catch
+            DayOfWeek.Friday => easternNow.TimeOfDay >= ReleaseStartEt ? d.AddDays(-3) : d.AddDays(-10),
+            DayOfWeek.Saturday => d.AddDays(-4),
+            DayOfWeek.Sunday => d.AddDays(-5),
+            DayOfWeek.Monday => d.AddDays(-6),
+            DayOfWeek.Tuesday => d.AddDays(-7),
+            DayOfWeek.Wednesday => d.AddDays(-8),
+            DayOfWeek.Thursday => d.AddDays(-9),
+            _ => d.AddDays(-7)
+        };
+    }
+
+    private static bool IsCurrentWeekReportLoaded(DateTime utcNow)
+    {
+        if (_latestKnownReportDate == DateTime.MinValue)
         {
-            return utcNow.AddHours(-5);
+            return false;
         }
+
+        // Salı günü ABD resmi tatiline denk gelirse CFTC veriyi Pazartesi tarihli yayımlar; 1 gün tolerans tanınır.
+        var expectedTuesday = GetExpectedReportTuesdayEt(ConvertToEasternTime(utcNow));
+        return _latestKnownReportDate.Date >= expectedTuesday.AddDays(-1);
+    }
+
+    /// <summary>
+    /// CFTC normalde Cuma 15:30 ET'de rapor açıklar; ABD resmi tatillerinde ise Pazartesi/Salı gününe sarkabilir.
+    /// Sadece gerçek yayın saatlerinde (Cuma, Pazartesi veya Salı 15:30–19:00 ET) true döner; hafta sonu kapalıdır.
+    /// </summary>
+    public static bool IsInReleaseOrHolidayWindowUtc(DateTime utcNow)
+    {
+        DateTime easternNow = ConvertToEasternTime(utcNow);
+        if (easternNow.DayOfWeek is not (DayOfWeek.Friday or DayOfWeek.Monday or DayOfWeek.Tuesday))
+        {
+            return false;
+        }
+
+        var time = easternNow.TimeOfDay;
+        return time >= ReleaseStartEt && time <= ReleaseEndEt;
+    }
+
+    private static DateTime GetNextReleaseWindowStartUtc(DateTime utcNow, bool isUpToDate)
+    {
+        var tz = GetEasternTimeZone();
+        var easternNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc), tz);
+        DateTime targetEt;
+
+        if (isUpToDate)
+        {
+            int daysUntilFriday = ((int)DayOfWeek.Friday - (int)easternNow.DayOfWeek + 7) % 7;
+            if (daysUntilFriday == 0 && easternNow.TimeOfDay >= ReleaseStartEt)
+            {
+                daysUntilFriday = 7;
+            }
+            targetEt = easternNow.Date.AddDays(daysUntilFriday).Add(ReleaseStartEt);
+        }
+        else
+        {
+            targetEt = easternNow.Date.AddDays(7).Add(ReleaseStartEt);
+            for (int offset = 0; offset <= 7; offset++)
+            {
+                var candidateDate = easternNow.Date.AddDays(offset);
+                if (candidateDate.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Monday or DayOfWeek.Tuesday)
+                {
+                    var candidateEt = candidateDate.Add(ReleaseStartEt);
+                    if (candidateEt > easternNow)
+                    {
+                        targetEt = candidateEt;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(targetEt, DateTimeKind.Unspecified), tz);
+    }
+
+    public static TimeSpan GetNextCheckDelay(DateTime utcNow)
+    {
+        if (_latestKnownReportDate == DateTime.MinValue)
+        {
+            return TimeSpan.FromMinutes(15);
+        }
+
+        bool isUpToDate = IsCurrentWeekReportLoaded(utcNow);
+        if (!isUpToDate && IsInReleaseOrHolidayWindowUtc(utcNow))
+        {
+            return TimeSpan.FromMinutes(15);
+        }
+
+        var targetUtc = GetNextReleaseWindowStartUtc(utcNow, isUpToDate).AddMinutes(1);
+        var wait = targetUtc - utcNow;
+        if (wait < TimeSpan.FromMinutes(1))
+        {
+            return TimeSpan.FromMinutes(1);
+        }
+
+        var maxWait = TimeSpan.FromHours(6);
+        return wait > maxWait ? maxWait : wait;
     }
 
     public CotStatusDto GetStatus()
     {
-        bool inWindow = IsInReleaseOrHolidayWindowUtc(DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        bool isUpToDate = IsCurrentWeekReportLoaded(now);
+        bool inWindow = !isUpToDate && IsInReleaseOrHolidayWindowUtc(now);
+        var nextReleaseUtc = GetNextReleaseWindowStartUtc(now, isUpToDate);
+
+        string refreshCadence = isUpToDate
+            ? "Haftalık CFTC · Güncel"
+            : inWindow
+                ? "Yeni CFTC Raporu Bekleniyor"
+                : _latestKnownReportDate == DateTime.MinValue
+                    ? "Haftalık CFTC Takibi"
+                    : "Haftalık CFTC · Yayın Bekleniyor";
+
         return new CotStatusDto
         {
             LatestReportDate = _latestKnownReportDate == DateTime.MinValue ? null : _latestKnownReportDate,
             LastCheckedUtc = _lastProbeUtc == DateTime.MinValue ? null : _lastProbeUtc,
             IsReleaseOrHolidayWindow = inWindow,
+            IsUpToDate = isUpToDate,
+            NextExpectedReleaseUtc = nextReleaseUtc,
             CacheVersion = Volatile.Read(ref _cacheVersion),
-            RefreshCadence = inWindow
-                ? "Aktif Yayın/Tatil Takibi (15 dk)"
-                : "Standart Takip (60 dk)"
+            RefreshCadence = refreshCadence
         };
+    }
+
+    private static bool ShouldSkipProbe(DateTime utcNow)
+    {
+        if (_latestKnownReportDate != DateTime.MinValue)
+        {
+            if (IsCurrentWeekReportLoaded(utcNow) || IsWeekendEt(utcNow))
+            {
+                return true;
+            }
+        }
+
+        var minInterval = IsInReleaseOrHolidayWindowUtc(utcNow)
+            ? TimeSpan.FromMinutes(10)
+            : TimeSpan.FromHours(4);
+
+        return (utcNow - _lastProbeUtc) < minInterval;
     }
 
     /// <summary>
     /// CFTC Socrata API'sine sadece tek satırlık (~60 byte) hafif bir tarih sorgusu atar.
+    /// Haftanın güncel raporu zaten yüklüyse veya hafta sonuysa gereksiz istek atmaz.
     /// Yeni bir rapor tarihi tespit edilirse tüm COT önbelleğini anında geçersiz kılar (sürüm artırır).
     /// </summary>
     public async Task<bool> CheckAndRefreshIfNewReportAsync(bool forceCheck = false)
     {
         var now = DateTime.UtcNow;
-        var minInterval = IsInReleaseOrHolidayWindowUtc(now)
-            ? TimeSpan.FromMinutes(10)
-            : TimeSpan.FromMinutes(60);
-
-        if (!forceCheck && (now - _lastProbeUtc) < minInterval)
+        if (!forceCheck && ShouldSkipProbe(now))
         {
             return false;
         }
@@ -115,7 +248,7 @@ public class CotService : ICotService
         try
         {
             now = DateTime.UtcNow;
-            if (!forceCheck && (now - _lastProbeUtc) < minInterval)
+            if (!forceCheck && ShouldSkipProbe(now))
             {
                 return false;
             }

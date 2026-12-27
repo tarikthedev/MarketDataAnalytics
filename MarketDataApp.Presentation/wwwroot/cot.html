@@ -894,8 +894,23 @@
                 const res = await fetch('/api/cot/status');
                 if (!res.ok) return;
                 const st = await res.json();
-                const cadence = st.refreshCadence || st.RefreshCadence || 'Otomatik Takip Aktif';
+                const cadence = st.refreshCadence || st.RefreshCadence || 'Haftalık CFTC Takibi';
                 badge.innerHTML = `<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-right:4px;"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>${cadence}`;
+
+                const nextReleaseUtc = st.nextExpectedReleaseUtc || st.NextExpectedReleaseUtc;
+                if (nextReleaseUtc) {
+                    const nextDate = new Date(nextReleaseUtc);
+                    if (!Number.isNaN(nextDate.getTime())) {
+                        const formatted = nextDate.toLocaleString('tr-TR', {
+                            day: '2-digit',
+                            month: 'short',
+                            weekday: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        });
+                        badge.title = `Sonraki beklenen CFTC yayını: ${formatted}`;
+                    }
+                }
             } catch { }
         }
 

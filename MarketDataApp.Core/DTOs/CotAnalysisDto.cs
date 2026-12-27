@@ -27,6 +27,8 @@ public class CotStatusDto
     public DateTime? LatestReportDate { get; set; }
     public DateTime? LastCheckedUtc { get; set; }
     public bool IsReleaseOrHolidayWindow { get; set; }
+    public bool IsUpToDate { get; set; }
+    public DateTime? NextExpectedReleaseUtc { get; set; }
     public int CacheVersion { get; set; }
     public string RefreshCadence { get; set; } = string.Empty;
 }

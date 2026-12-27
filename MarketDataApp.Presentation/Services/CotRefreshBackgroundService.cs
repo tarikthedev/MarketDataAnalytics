@@ -4,9 +4,10 @@ using MarketDataApp.Core.Interfaces;
 namespace MarketDataApp.Presentation.Services;
 
 /// <summary>
-/// CFTC COT raporlarını periyodik olarak takip eder.
-/// Normal yayın (Cuma 15:30 ET) ve ABD resmi tatili kaynaklı Pazartesi/Salı sarkmalarında
-/// 15 dakikada bir tek satırlık hafif tarih kontrolü yapar; yeni rapor çıktığı anda önbelleği yeniler.
+/// CFTC COT raporlarını yayın takvimine duyarlı şekilde takip eder.
+/// Haftanın güncel raporu yüklendiğinde kontrolü durdurur ve hafta sonları istek atmaz;
+/// yalnızca rapor beklenen Cuma/Pazartesi/Salı 15:30–19:00 ET yayın pencerelerinde 15 dakikada bir
+/// tek satırlık hafif tarih kontrolü yapar.
 /// </summary>
 public class CotRefreshBackgroundService : BackgroundService
 {
@@ -33,7 +34,7 @@ public class CotRefreshBackgroundService : BackgroundService
                 using var scope = _scopeFactory.CreateScope();
                 var cotService = scope.ServiceProvider.GetRequiredService<ICotService>();
 
-                bool updated = await cotService.CheckAndRefreshIfNewReportAsync(forceCheck: true);
+                bool updated = await cotService.CheckAndRefreshIfNewReportAsync(forceCheck: false);
                 if (updated)
                 {
                     _logger.LogInformation("Yeni CFTC COT raporu tespit edildi! Önbellek yenileniyor...");
@@ -50,10 +51,7 @@ public class CotRefreshBackgroundService : BackgroundService
                 _logger.LogWarning(ex, "COT otomatik kontrol sırasında geçici hata oluştu.");
             }
 
-            // Cuma 15:00 ET - Salı 19:00 ET arası (normal yayın + tatil sarkma penceresi) 15 dk, diğer günler 2 saat
-            var delay = CotService.IsInReleaseOrHolidayWindowUtc(DateTime.UtcNow)
-                ? TimeSpan.FromMinutes(15)
-                : TimeSpan.FromHours(2);
+            var delay = CotService.GetNextCheckDelay(DateTime.UtcNow);
 
             try
             {
