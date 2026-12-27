@@ -385,7 +385,7 @@ public class CotService : ICotService
         double entryPrice = chartData.ContainsKey(tradeMonday) ? chartData[tradeMonday].Open : 0;
         double exitPrice = chartData.ContainsKey(tradeFriday) ? chartData[tradeFriday].Close : 0;
 
-        return (entryPrice, exitPrice, tradeMonday.ToString("dd MMM"), tradeFriday.ToString("dd MMM"));
+        return (entryPrice, exitPrice, SeasonalityService.FormatTurkishShortDate(tradeMonday), SeasonalityService.FormatTurkishShortDate(tradeFriday));
     }
 
     public async Task<List<BacktestResultDto>> RunBacktestAsync(int weeksToTest = 10)
@@ -420,7 +420,7 @@ public class CotService : ICotService
                 results.Add(new BacktestResultDto
                 {
                     WeeksAgo = w,
-                    ReportDate = strongest.ReportDate.ToString("dd MMM yyyy"),
+                    ReportDate = SeasonalityService.FormatTurkishShortDate(strongest.ReportDate, includeYear: true),
                     TradePeriod = $"{entryDateStr} - {exitDateStr}",
                     Strongest = strongest.Currency,
                     Weakest = weakest.Currency,

@@ -66,8 +66,8 @@ public class AiMacroService
         {
             ThisWeekStart = thisMonday.ToString("yyyy-MM-dd"),
             NextWeekStart = nextMonday.ToString("yyyy-MM-dd"),
-            ThisWeekRange = $"{thisMonday:dd MMM} - {thisMonday.AddDays(4):dd MMM yyyy}",
-            NextWeekRange = $"{nextMonday:dd MMM} - {nextMonday.AddDays(4):dd MMM yyyy}",
+            ThisWeekRange = $"{SeasonalityService.FormatTurkishShortDate(thisMonday)} - {SeasonalityService.FormatTurkishShortDate(thisMonday.AddDays(4), includeYear: true)}",
+            NextWeekRange = $"{SeasonalityService.FormatTurkishShortDate(nextMonday)} - {SeasonalityService.FormatTurkishShortDate(nextMonday.AddDays(4), includeYear: true)}",
             Source = allEvents.Source,
             ThisWeek = filtered.Where(e => e.WeekType == "this_week").ToList(),
             NextWeek = filtered.Where(e => e.WeekType == "next_week").ToList()
@@ -589,7 +589,7 @@ public class AiMacroService
             cotDetail, seasonal.Summary, squeezeDetail, wprDetail, calDetail);
 
         string finalHtml = deterministicHtml;
-        string engineMode = "Kantitatif Makro Sentez Motoru (Zero-Token • 7/24 Aktif)";
+        string engineMode = "Kantitatif Makro Sentez Motoru (Yerleşik • 7/24 Aktif)";
 
         // Opsiyonel 4 Saat Önbellekli Gemini LLM Katmanı (kota tüketimini minimize eder; hata/404/kota aşımında sessizce kantitatif özete döner)
         string? cachedAiHtml = await TryGenerateCachedGeminiNarrativeAsync(

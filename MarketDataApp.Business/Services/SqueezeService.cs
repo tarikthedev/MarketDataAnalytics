@@ -31,18 +31,18 @@ public class SqueezeService
 
     private readonly List<(string Symbol, string Name, string Category)> _monitoredPairs = new()
     {
-        ("EURUSD", "Euro / US Dollar", "Forex"),
-        ("GBPUSD", "British Pound / US Dollar", "Forex"),
-        ("USDJPY", "US Dollar / Japanese Yen", "Forex"),
-        ("AUDUSD", "Australian Dollar / US Dollar", "Forex"),
-        ("NZDUSD", "New Zealand Dollar / US Dollar", "Forex"),
-        ("USDCAD", "US Dollar / Canadian Dollar", "Forex"),
-        ("USDCHF", "US Dollar / Swiss Franc", "Forex"),
-        ("XAUUSD", "Gold / US Dollar", "Metals"),
-        ("XAGUSD", "Silver / US Dollar", "Metals"),
-        ("BTCUSD", "Bitcoin / US Dollar", "Crypto"),
-        ("US500",  "S&P 500 Index", "Indices"),
-        ("USTECH", "Nasdaq 100", "Indices")
+        ("EURUSD", "Euro / ABD Doları", "Forex"),
+        ("GBPUSD", "İngiliz Sterlini / ABD Doları", "Forex"),
+        ("USDJPY", "ABD Doları / Japon Yeni", "Forex"),
+        ("AUDUSD", "Avustralya Doları / ABD Doları", "Forex"),
+        ("NZDUSD", "Yeni Zelanda Doları / ABD Doları", "Forex"),
+        ("USDCAD", "ABD Doları / Kanada Doları", "Forex"),
+        ("USDCHF", "ABD Doları / İsviçre Frangı", "Forex"),
+        ("XAUUSD", "Altın / ABD Doları", "Metals"),
+        ("XAGUSD", "Gümüş / ABD Doları", "Metals"),
+        ("BTCUSD", "Bitcoin / ABD Doları", "Crypto"),
+        ("US500",  "S&P 500 Endeksi", "Indices"),
+        ("USTECH", "Nasdaq 100 Endeksi", "Indices")
     };
 
     private readonly string[] _timeframes = { "1w", "1d", "4h", "1h" };

@@ -150,7 +150,7 @@ public class SeasonalityService
             double move10 = MeasureSeriesDelta(d10, startDate, endDate);
             double move20 = MeasureSeriesDelta(d20, startDate, endDate);
 
-            string windowLabel = $"{startDate:dd MMM} – {endDate:dd MMM}";
+            string windowLabel = $"{FormatTurkishShortDate(startDate)} – {FormatTurkishShortDate(endDate)}";
             bool bothUp = move10 > 0.25 && move20 > 0.25;
             bool bothDown = move10 < -0.25 && move20 < -0.25;
             bool strongUp = move10 > 0.60 && move20 > 0.50;
@@ -214,6 +214,15 @@ public class SeasonalityService
         {
             return new SeasonalRegimeSnapshot { HasData = false, Summary = "Mevsimsellik verisi şu an okunamadı." };
         }
+    }
+
+    private static readonly string[] TurkishMonths =
+        { "Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara" };
+
+    public static string FormatTurkishShortDate(DateTime dt, bool includeYear = false)
+    {
+        string month = TurkishMonths[dt.Month - 1];
+        return includeYear ? $"{dt.Day:D2} {month} {dt.Year}" : $"{dt.Day:D2} {month}";
     }
 
     private static double MeasureSeriesDelta(Dictionary<string, double> series, DateTime start, DateTime end)

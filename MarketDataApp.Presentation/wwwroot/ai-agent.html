@@ -524,7 +524,7 @@
                         <p>Seçtiğiniz parite için platformdaki <strong>tüm 5 veri katmanını</strong> tek merkezde toplayıp bileşik makro skor ve okunaklı özet üreten hibrit orkestrasyon motorudur.</p>
                         <ul>
                             <li><strong>5 Canlı Katman:</strong> CFTC COT Ayrışması + 20 Yıllık Mevsimsellik + MTF Bollinger Sıkışması + Williams %R + Ekonomik Takvim.</li>
-                            <li><strong>Zero-Token Kesintisiz Mimari:</strong> Deterministik kantitatif sentez motoru harici kota gerektirmeden 7/24 çalışır; Gemini API tanımlıysa 4 saatlik önbellekle ek yorum katar.</li>
+                            <li><strong>Kesintisiz Yerleşik Mimari:</strong> Deterministik kantitatif sentez motoru harici kota gerektirmeden 7/24 çalışır; Gemini API tanımlıysa 4 saatlik önbellekle ek yorum katar.</li>
                             <li><strong>Objektif Analiz:</strong> Yalnızca mevcut verilerin uyum ve ayrışmasını özetler; kesinlikle yatırım tavsiyesi vermez.</li>
                         </ul>
                     </div>
@@ -544,7 +544,7 @@
             <div class="ai-header">
                 <div class="ai-title">
                     <span id="selectedPairTitle">EURUSD</span>
-                    <span style="font-size:12.5px; color:#787b86; font-weight:normal;" id="selectedPairDesc">Euro / US Dollar</span>
+                    <span style="font-size:12.5px; color:#787b86; font-weight:normal;" id="selectedPairDesc">Euro / ABD Doları</span>
                 </div>
                 <button id="btnGenerate" class="btn-analyze" onclick="runAiAnalysis()" style="display:inline-flex; align-items:center; gap:6px;"><span>Analiz Et &amp; Raporla</span><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>
             </div>
@@ -580,16 +580,16 @@
 
     <script>
         const pairs = [
-            { symbol: "EURUSD", name: "Euro / US Dollar" },
-            { symbol: "GBPUSD", name: "British Pound / US Dollar" },
-            { symbol: "USDJPY", name: "US Dollar / Japanese Yen" },
-            { symbol: "AUDUSD", name: "Australian Dollar / US Dollar" },
-            { symbol: "NZDUSD", name: "New Zealand Dollar / US Dollar" },
-            { symbol: "USDCAD", name: "US Dollar / Canadian Dollar" },
-            { symbol: "USDCHF", name: "US Dollar / Swiss Franc" },
-            { symbol: "XAUUSD", name: "Gold / US Dollar" },
-            { symbol: "XAGUSD", name: "Silver / US Dollar" },
-            { symbol: "BTCUSD", name: "Bitcoin / US Dollar" }
+            { symbol: "EURUSD", name: "Euro / ABD Doları" },
+            { symbol: "GBPUSD", name: "İngiliz Sterlini / ABD Doları" },
+            { symbol: "USDJPY", name: "ABD Doları / Japon Yeni" },
+            { symbol: "AUDUSD", name: "Avustralya Doları / ABD Doları" },
+            { symbol: "NZDUSD", name: "Yeni Zelanda Doları / ABD Doları" },
+            { symbol: "USDCAD", name: "ABD Doları / Kanada Doları" },
+            { symbol: "USDCHF", name: "ABD Doları / İsviçre Frangı" },
+            { symbol: "XAUUSD", name: "Altın / ABD Doları" },
+            { symbol: "XAGUSD", name: "Gümüş / ABD Doları" },
+            { symbol: "BTCUSD", name: "Bitcoin / ABD Doları" }
         ];
 
         let currentSymbol = "EURUSD";
